@@ -6,10 +6,10 @@
         xmlns:views="clr-namespace:InnovateTaskManagerApp.UI.Views"
         mc:Ignorable="d"
         Title="Innovate Task Manager"
-        Height="620"
-        Width="980"
-        MinHeight="620"
-        MinWidth="980"
+        Height="720"
+        Width="1160"
+        MinHeight="700"
+        MinWidth="1100"
         Background="#F5F5F5">
 
     <Grid Margin="12">

@@ -1,8 +1,6 @@
 ﻿<Window x:Class="InnovateTaskManagerApp.UI.Views.LoginWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:prism="http://prismlibrary.com/"
-        prism:ViewModelLocator.AutoWireViewModel="True"
         Title="Sign in"
         Width="460"
         MinWidth="460"
@@ -33,7 +31,7 @@
                                FontWeight="SemiBold"/>
                     <TextBlock Text="Enter your account details to continue."
                                Margin="0,4,0,0"
-                               Foreground="#666666"/>
+                               Foreground="#666676"/>
                 </StackPanel>
 
                 <StackPanel Grid.Row="1" Margin="0,0,0,12">

@@ -7,7 +7,7 @@
              prism:ViewModelLocator.AutoWireViewModel="True"
              mc:Ignorable="d"
              MinWidth="920"
-             MinHeight="540">
+             MinHeight="560">
 
     <Grid Margin="16">
         <Grid.RowDefinitions>
@@ -17,14 +17,37 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <StackPanel Margin="0,0,0,16">
-            <TextBlock Text="Tasks"
-                       FontSize="22"
-                       FontWeight="SemiBold"/>
-            <TextBlock Text="Create tasks, update them and review current status."
-                       Margin="0,4,0,0"
-                       Foreground="#666666"/>
-        </StackPanel>
+        <Grid Margin="0,0,0,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel>
+                <TextBlock Text="Tasks"
+                           FontSize="22"
+                           FontWeight="SemiBold"/>
+                <TextBlock Text="Create tasks, update them and review current status."
+                           Margin="0,4,0,0"
+                           Foreground="#666676"/>
+                <TextBlock Text="Workers can assign tasks only to themselves. Managers and Admins can assign any worker."
+                           Margin="0,6,0,0"
+                           Foreground="#7A7A7A"
+                           TextWrapping="Wrap"/>
+            </StackPanel>
+
+            <Border Grid.Column="1"
+                    Padding="10,4"
+                    Background="#EEF4FF"
+                    BorderBrush="#C9D8F2"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    VerticalAlignment="Center">
+                <TextBlock Text="{Binding CurrentRoleText}"
+                           FontWeight="SemiBold"
+                           Foreground="#2F4F6F"/>
+            </Border>
+        </Grid>
 
         <StackPanel Grid.Row="1"
                     Orientation="Horizontal"
@@ -42,9 +65,9 @@
 
         <Grid Grid.Row="2" Margin="0,0,0,14">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" MinWidth="340"/>
+                <ColumnDefinition Width="*" MinWidth="360"/>
                 <ColumnDefinition Width="14" />
-                <ColumnDefinition Width="*" MinWidth="340"/>
+                <ColumnDefinition Width="*" MinWidth="360"/>
             </Grid.ColumnDefinitions>
 
             <Border Grid.Column="0"
@@ -55,6 +78,7 @@
                     CornerRadius="4">
                 <Grid>
                     <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
@@ -89,13 +113,26 @@
                              VerticalScrollBarVisibility="Auto" />
 
                     <Grid Grid.Row="5" Margin="0,12,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="120" />
+                            <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
 
-                        <StackPanel Grid.Column="0">
+                        <StackPanel Grid.Row="0" Grid.Column="0">
+                            <TextBlock Text="Process" Margin="0,0,0,6" />
+                            <ComboBox ItemsSource="{Binding AvailableProcesses}"
+                                      DisplayMemberPath="Name"
+                                      SelectedValuePath="Id"
+                                      SelectedValue="{Binding NewProcessId, Mode=TwoWay}"
+                                      Height="32" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="0" Grid.Column="2">
                             <TextBlock Text="Priority" Margin="0,0,0,6" />
                             <ComboBox ItemsSource="{Binding AvailablePriorities}"
                                       DisplayMemberPath="Name"
@@ -104,12 +141,30 @@
                                       Height="32" />
                         </StackPanel>
 
-                        <Button Grid.Column="2"
-                                Content="Create"
-                                Height="32"
-                                VerticalAlignment="Bottom"
-                                Command="{Binding CreateCommand}" />
+                        <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,12,0,0">
+                            <TextBlock Text="Assigned worker" Margin="0,0,0,6" />
+                            <ComboBox ItemsSource="{Binding AvailableWorkers}"
+                                      DisplayMemberPath="UserName"
+                                      SelectedValuePath="Id"
+                                      SelectedValue="{Binding NewAssignedToUserId, Mode=TwoWay}"
+                                      Height="32"
+                                      IsEnabled="{Binding CanChooseWorker}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,12,0,0">
+                            <TextBlock Text="Due date" Margin="0,0,0,6" />
+                            <DatePicker SelectedDate="{Binding NewDueDate, Mode=TwoWay}"
+                                        Height="32" />
+                        </StackPanel>
                     </Grid>
+
+                    <Button Grid.Row="6"
+                            Content="Create"
+                            Width="110"
+                            Height="32"
+                            Margin="0,16,0,0"
+                            HorizontalAlignment="Left"
+                            Command="{Binding CreateCommand}" />
                 </Grid>
             </Border>
 
@@ -135,7 +190,7 @@
                                    FontSize="16"
                                    FontWeight="SemiBold" />
                         <TextBlock Margin="0,4,0,0"
-                                   Foreground="#666666"
+                                   Foreground="#666676"
                                    Text="Choose a row in the table and edit it here." />
                     </StackPanel>
 
@@ -146,7 +201,8 @@
                     <TextBox Grid.Row="2"
                              Text="{Binding EditTitle, UpdateSourceTrigger=PropertyChanged}"
                              Height="32"
-                             Padding="8,4" />
+                             Padding="8,4"
+                             IsEnabled="{Binding HasSelectedTask}" />
 
                     <TextBlock Grid.Row="3"
                                Margin="0,12,0,6"
@@ -158,29 +214,64 @@
                              Padding="8,6"
                              AcceptsReturn="True"
                              TextWrapping="Wrap"
-                             VerticalScrollBarVisibility="Auto" />
+                             VerticalScrollBarVisibility="Auto"
+                             IsEnabled="{Binding HasSelectedTask}" />
 
                     <Grid Grid.Row="5" Margin="0,12,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="12" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
 
-                        <StackPanel Grid.Column="0">
+                        <StackPanel Grid.Row="0" Grid.Column="0">
                             <TextBlock Text="Status" Margin="0,0,0,6" />
                             <ComboBox ItemsSource="{Binding AvailableStatuses}"
                                       SelectedItem="{Binding EditStatus, Mode=TwoWay}"
-                                      Height="32" />
+                                      Height="32"
+                                      IsEnabled="{Binding HasSelectedTask}" />
                         </StackPanel>
 
-                        <StackPanel Grid.Column="2">
+                        <StackPanel Grid.Row="0" Grid.Column="2">
                             <TextBlock Text="Priority" Margin="0,0,0,6" />
                             <ComboBox ItemsSource="{Binding AvailablePriorities}"
                                       DisplayMemberPath="Name"
                                       SelectedValuePath="Id"
                                       SelectedValue="{Binding EditPriorityId, Mode=TwoWay}"
-                                      Height="32" />
+                                      Height="32"
+                                      IsEnabled="{Binding HasSelectedTask}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,12,0,0">
+                            <TextBlock Text="Process" Margin="0,0,0,6" />
+                            <ComboBox ItemsSource="{Binding AvailableProcesses}"
+                                      DisplayMemberPath="Name"
+                                      SelectedValuePath="Id"
+                                      SelectedValue="{Binding EditProcessId, Mode=TwoWay}"
+                                      Height="32"
+                                      IsEnabled="{Binding HasSelectedTask}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,12,0,0">
+                            <TextBlock Text="Assigned worker" Margin="0,0,0,6" />
+                            <ComboBox ItemsSource="{Binding AvailableWorkers}"
+                                      DisplayMemberPath="UserName"
+                                      SelectedValuePath="Id"
+                                      SelectedValue="{Binding EditAssignedToUserId, Mode=TwoWay}"
+                                      Height="32"
+                                      IsEnabled="{Binding CanChooseWorker}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,12,0,0">
+                            <TextBlock Text="Due date" Margin="0,0,0,6" />
+                            <DatePicker SelectedDate="{Binding EditDueDate, Mode=TwoWay}"
+                                        Height="32"
+                                        IsEnabled="{Binding HasSelectedTask}" />
                         </StackPanel>
                     </Grid>
 
@@ -191,11 +282,13 @@
                                 Width="110"
                                 Height="32"
                                 Margin="0,0,10,0"
-                                Command="{Binding UpdateCommand}" />
+                                Command="{Binding UpdateCommand}"
+                                IsEnabled="{Binding HasSelectedTask}" />
                         <Button Content="Delete"
                                 Width="110"
                                 Height="32"
-                                Command="{Binding DeleteCommand}" />
+                                Command="{Binding DeleteCommand}"
+                                IsEnabled="{Binding HasSelectedTask}" />
                     </StackPanel>
                 </Grid>
             </Border>
@@ -213,7 +306,28 @@
                     BorderBrush="#D9D9D9"
                     BorderThickness="1"
                     CornerRadius="4">
-                <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock Text="{Binding StatusText}"
+                               VerticalAlignment="Center"
+                               TextWrapping="Wrap" />
+
+                    <Border Grid.Column="1"
+                            Padding="10,4"
+                            Margin="12,0,0,0"
+                            Background="#F3F3F3"
+                            BorderBrush="#D9D9D9"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Tasks.Count, StringFormat=Tasks: {0}}"
+                                   FontWeight="SemiBold"/>
+                    </Border>
+                </Grid>
             </Border>
 
             <Border Grid.Row="1"
@@ -231,9 +345,20 @@
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Id" Binding="{Binding Id}" Width="70" />
                         <DataGridTextColumn Header="Title" Binding="{Binding Title}" Width="180" />
-                        <DataGridTextColumn Header="Description" Binding="{Binding Description}" Width="*" />
+                        <DataGridTextColumn Header="Process" Binding="{Binding ProcessName}" Width="160" />
+                        <DataGridTextColumn Header="Assigned to" Binding="{Binding AssignedToUserName}" Width="150" />
                         <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="120" />
                         <DataGridTextColumn Header="Priority" Binding="{Binding PriorityName}" Width="140" />
+                        <DataGridTextColumn Header="Due date"
+                                            Binding="{Binding DueDate, StringFormat={}{0:yyyy-MM-dd}}"
+                                            Width="140" />
+                        <DataGridTextColumn Header="Completed"
+                                            Binding="{Binding CompletedAt, StringFormat={}{0:yyyy-MM-dd HH:mm}}"
+                                            Width="160" />
+                        <DataGridTextColumn Header="Created by" Binding="{Binding CreatedByUserName}" Width="150" />
+                        <DataGridTextColumn Header="Created"
+                                            Binding="{Binding CreatedAt, StringFormat={}{0:yyyy-MM-dd HH:mm}}"
+                                            Width="160" />
                     </DataGrid.Columns>
                 </DataGrid>
             </Border>

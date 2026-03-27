@@ -21,7 +21,7 @@
                        FontWeight="SemiBold"/>
             <TextBlock Text="Manage available priority levels for tasks."
                        Margin="0,4,0,0"
-                       Foreground="#666666"/>
+                       Foreground="#666676"/>
         </StackPanel>
 
         <Border Grid.Row="1"

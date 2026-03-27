@@ -15,7 +15,7 @@
             <TextBlock Text="Service check"
                        FontSize="20"
                        FontWeight="SemiBold"/>
-            <TextBlock Text="Проверка доступности API и текущего пользователя."
+            <TextBlock Text="Api access check"
                        Margin="0,4,0,0"
                        Foreground="#666666"/>
         </StackPanel>

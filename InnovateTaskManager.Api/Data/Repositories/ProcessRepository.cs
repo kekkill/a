@@ -29,6 +29,22 @@ public class ProcessRepository : IProcessRepository
             .ToListAsync();
     }
 
+    public Task<List<ProcessItem>> GetAllWithTasksAndDetailsForWorker(int workerUserId)
+    {
+        return _db.Processes
+            .AsNoTracking()
+            .Include(x => x.Tasks.Where(t => t.AssignedToUserId == workerUserId))
+                .ThenInclude(x => x.Priority)
+            .Include(x => x.Tasks.Where(t => t.AssignedToUserId == workerUserId))
+                .ThenInclude(x => x.AssignedToUser)
+            .Include(x => x.Tasks.Where(t => t.AssignedToUserId == workerUserId))
+                .ThenInclude(x => x.CreatedByUser)
+            .OrderBy(x => x.Name)
+            .ThenBy(x => x.Id)
+            .AsSplitQuery()
+            .ToListAsync();
+    }
+
     public Task<ProcessItem?> GetById(int id)
     {
         return _db.Processes.SingleOrDefaultAsync(x => x.Id == id);
@@ -68,9 +84,10 @@ public class ProcessRepository : IProcessRepository
         return query.AnyAsync();
     }
 
-    public async Task Add(ProcessItem process)
+    public Task Add(ProcessItem process)
     {
-        await _db.Processes.AddAsync(process);
+        _db.Processes.Add(process);
+        return Task.CompletedTask;
     }
 
     public void Remove(ProcessItem process)

@@ -22,7 +22,10 @@ public class ProcessService : IProcessService
     public async Task<List<ProcessResponse>> GetMyProcesses(int userId)
     {
         User currentUser = await GetCurrentUser(userId);
-        List<ProcessItem> processes = await _processes.GetAllWithTasksAndDetails();
+
+        List<ProcessItem> processes = currentUser.Role == UserRoles.Worker
+            ? await _processes.GetAllWithTasksAndDetailsForWorker(currentUser.Id)
+            : await _processes.GetAllWithTasksAndDetails();
 
         return processes
             .Select(x => MapToResponse(x, currentUser))

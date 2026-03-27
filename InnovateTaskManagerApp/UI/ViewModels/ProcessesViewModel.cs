@@ -1,15 +1,16 @@
-﻿using System.Collections.ObjectModel;
-using InnovateTaskManagerApp.Application.Commands;
+﻿using InnovateTaskManagerApp.Application.Commands;
 using InnovateTaskManagerApp.Application.Interfaces;
 using InnovateTaskManagerApp.Application.Models;
+using InnovateTaskManagerApp.Application.Session;
 using Prism.Mvvm;
+using System.Collections.ObjectModel;
 
 namespace InnovateTaskManagerApp.UI.ViewModels
 {
     public class ProcessesViewModel : BindableBase
     {
         private readonly IProcessesClient _processesClient;
-
+        private readonly AuthSession _session;
         private ProcessResponse? _selectedProcess;
         private string _newName = string.Empty;
         private string _newDescription = string.Empty;
@@ -18,9 +19,10 @@ namespace InnovateTaskManagerApp.UI.ViewModels
         private string _statusText = "Processes tab is ready.";
         private bool _isBusy;
 
-        public ProcessesViewModel(IProcessesClient processesClient)
+        public ProcessesViewModel(IProcessesClient processesClient, AuthSession session)
         {
             _processesClient = processesClient;
+            _session = session ?? throw new ArgumentNullException(nameof(session));
 
             Processes = new ObservableCollection<ProcessResponse>();
             SelectedProcessTasks = new ObservableCollection<ProcessTaskResponse>();
@@ -89,6 +91,10 @@ namespace InnovateTaskManagerApp.UI.ViewModels
                     RaiseCommands();
                 }
             }
+        }
+        public string CurrentRoleText
+        {
+            get { return _session.CurrentRole ?? "Unknown"; }
         }
 
         public AsyncDelegateCommand RefreshCommand { get; }

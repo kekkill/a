@@ -10,28 +10,18 @@ namespace Api.Controllers;
 [Authorize]
 public class UsersController : ControllerBase
 {
-    private readonly IUserRepository _users;
+    private readonly IUserService _userService;
 
-    public UsersController(IUserRepository users)
+    public UsersController(IUserService userService)
     {
-        _users = users;
+        _userService = userService;
     }
 
     [HttpGet("workers")]
     [Authorize(Roles = "Admin,Manager")]
     public async Task<ActionResult<List<UserLookupResponse>>> GetWorkers()
     {
-        var users = await _users.GetWorkers();
-
-        List<UserLookupResponse> response = users
-            .Select(x => new UserLookupResponse
-            {
-                Id = x.Id,
-                UserName = x.UserName,
-                Role = x.Role
-            })
-            .ToList();
-
+        List<UserLookupResponse> response = await _userService.GetWorkers();
         return Ok(response);
     }
 }
