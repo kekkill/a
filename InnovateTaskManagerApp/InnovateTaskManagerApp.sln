@@ -8,6 +8,9 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Api", "..\InnovateTaskManager.Api\Api.csproj", "{C4E24598-893A-41DB-A3C1-1153C201A268}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Tests", "..\Tests\Tests.csproj", "{E7AEFD00-642B-44CB-AED4-3B063DD6FCED}"
+	ProjectSection(ProjectDependencies) = postProject
+		{3D382E4D-5E72-45AB-8727-D65286ACD1EE} = {3D382E4D-5E72-45AB-8727-D65286ACD1EE}
+	EndProjectSection
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

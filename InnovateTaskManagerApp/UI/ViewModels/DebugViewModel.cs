@@ -1,4 +1,5 @@
-﻿using InnovateTaskManagerApp.Application.Commands;
+﻿using Client.Resources;
+using InnovateTaskManagerApp.Application.Commands;
 using InnovateTaskManagerApp.Application.Interfaces;
 using InnovateTaskManagerApp.Application.Services;
 using Prism.Mvvm;
@@ -24,13 +25,13 @@ namespace InnovateTaskManagerApp.UI.ViewModels
 
         public string OutputText
         {
-            get { return _outputText; }
-            set { SetProperty(ref _outputText, value); }
+            get => _outputText;
+            set => SetProperty(ref _outputText, value);
         }
 
         public bool IsBusy
         {
-            get { return _isBusy; }
+            get => _isBusy;
             private set
             {
                 if (SetProperty(ref _isBusy, value))
@@ -53,17 +54,18 @@ namespace InnovateTaskManagerApp.UI.ViewModels
             try
             {
                 IsBusy = true;
-                OutputText = "Calling /api/ping ...";
+
+                OutputText = ComfortLocalization.Get("Debug_Output_PingCalling");
 
                 var ping = await _systemClient.Ping();
 
                 OutputText =
-                    "Message: " + ping.Message + Environment.NewLine +
-                    "ServerTimeUtc: " + ping.ServerTimeUtc.ToString("O");
+                    $"{ComfortLocalization.Get("Debug_Output_Message")}: {ping.Message}{Environment.NewLine}" +
+                    $"{ComfortLocalization.Get("Debug_Output_ServerTimeUtc")}: {ping.ServerTimeUtc:O}";
             }
             catch (Exception ex)
             {
-                OutputText = "Error: " + ex.Message;
+                OutputText = $"{ComfortLocalization.Get("Common_ErrorPrefix")} {ex.Message}";
             }
             finally
             {
@@ -76,18 +78,19 @@ namespace InnovateTaskManagerApp.UI.ViewModels
             try
             {
                 IsBusy = true;
-                OutputText = "Calling /api/auth/me ...";
+
+                OutputText = ComfortLocalization.Get("Debug_Output_MeCalling");
 
                 var me = await _authClient.GetMe();
 
                 OutputText =
-                    "UserId: " + me.UserId + Environment.NewLine +
-                    "UserName: " + me.UserName + Environment.NewLine +
-                    "Role: " + me.Role;
+                    $"{ComfortLocalization.Get("Debug_Output_UserId")}: {me.UserId}{Environment.NewLine}" +
+                    $"{ComfortLocalization.Get("Debug_Output_UserName")}: {me.UserName}{Environment.NewLine}" +
+                    $"{ComfortLocalization.Get("Debug_Output_Role")}: {me.Role}";
             }
             catch (Exception ex)
             {
-                OutputText = "Error: " + ex.Message;
+                OutputText = $"{ComfortLocalization.Get("Common_ErrorPrefix")} {ex.Message}";
             }
             finally
             {

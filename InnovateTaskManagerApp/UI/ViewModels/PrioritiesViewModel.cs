@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using Client.Resources;
 using InnovateTaskManagerApp.Application.Commands;
 using InnovateTaskManagerApp.Application.Interfaces;
 using InnovateTaskManagerApp.Application.Models;
@@ -24,35 +25,35 @@ namespace InnovateTaskManagerApp.UI.ViewModels
             CreateCommand = new AsyncDelegateCommand(CreateAsync, CanExecuteCommands);
         }
 
-        public ObservableCollection<PriorityResponse> Priorities { get; } = new ObservableCollection<PriorityResponse>();
+        public ObservableCollection<PriorityResponse> Priorities { get; } = new();
 
         public string NewPriorityName
         {
-            get { return _newPriorityName; }
-            set { SetProperty(ref _newPriorityName, value); }
+            get => _newPriorityName;
+            set => SetProperty(ref _newPriorityName, value);
         }
 
         public int NewPriorityLevel
         {
-            get { return _newPriorityLevel; }
-            set { SetProperty(ref _newPriorityLevel, value); }
+            get => _newPriorityLevel;
+            set => SetProperty(ref _newPriorityLevel, value);
         }
 
         public string StatusMessage
         {
-            get { return _statusMessage; }
-            set { SetProperty(ref _statusMessage, value); }
+            get => _statusMessage;
+            set => SetProperty(ref _statusMessage, value);
         }
 
         public PriorityResponse? SelectedPriority
         {
-            get { return _selectedPriority; }
-            set { SetProperty(ref _selectedPriority, value); }
+            get => _selectedPriority;
+            set => SetProperty(ref _selectedPriority, value);
         }
 
         public bool IsBusy
         {
-            get { return _isBusy; }
+            get => _isBusy;
             private set
             {
                 if (SetProperty(ref _isBusy, value))
@@ -75,7 +76,7 @@ namespace InnovateTaskManagerApp.UI.ViewModels
             try
             {
                 IsBusy = true;
-                StatusMessage = string.Empty;
+                StatusMessage = ComfortLocalization.Get("Priorities_Status_Loading");
 
                 var items = await _prioritiesClient.GetAll();
 
@@ -85,11 +86,11 @@ namespace InnovateTaskManagerApp.UI.ViewModels
                     Priorities.Add(item);
                 }
 
-                StatusMessage = "Priorities loaded successfully.";
+                StatusMessage = ComfortLocalization.Get("Priorities_Status_Loaded");
             }
             catch (Exception ex)
             {
-                StatusMessage = "Load failed: " + ex.Message;
+                StatusMessage = $"{ComfortLocalization.Get("Common_LoadFailed")} {ex.Message}";
             }
             finally
             {
@@ -103,30 +104,30 @@ namespace InnovateTaskManagerApp.UI.ViewModels
             {
                 if (string.IsNullOrWhiteSpace(NewPriorityName))
                 {
-                    StatusMessage = "Priority name is required.";
+                    StatusMessage = ComfortLocalization.Get("Priorities_Status_NameRequired");
                     return;
                 }
 
                 IsBusy = true;
                 StatusMessage = string.Empty;
 
-                CreatePriorityRequest request = new CreatePriorityRequest
+                CreatePriorityRequest request = new()
                 {
                     Name = NewPriorityName.Trim(),
                     Level = NewPriorityLevel
                 };
 
                 PriorityResponse created = await _prioritiesClient.Create(request);
-                Priorities.Add(created);
 
+                Priorities.Add(created);
                 NewPriorityName = string.Empty;
                 NewPriorityLevel = 1;
 
-                StatusMessage = "Priority created successfully.";
+                StatusMessage = ComfortLocalization.Get("Priorities_Status_Created");
             }
             catch (Exception ex)
             {
-                StatusMessage = "Create failed: " + ex.Message;
+                StatusMessage = $"{ComfortLocalization.Get("Common_CreateFailed")} {ex.Message}";
             }
             finally
             {

@@ -1,9 +1,10 @@
-﻿using InnovateTaskManagerApp.Application.Commands;
+﻿using System.Collections.ObjectModel;
+using Client.Resources;
+using InnovateTaskManagerApp.Application.Commands;
 using InnovateTaskManagerApp.Application.Interfaces;
 using InnovateTaskManagerApp.Application.Models;
 using InnovateTaskManagerApp.Application.Session;
 using Prism.Mvvm;
-using System.Collections.ObjectModel;
 
 namespace InnovateTaskManagerApp.UI.ViewModels
 {
@@ -11,12 +12,13 @@ namespace InnovateTaskManagerApp.UI.ViewModels
     {
         private readonly IProcessesClient _processesClient;
         private readonly AuthSession _session;
+
         private ProcessResponse? _selectedProcess;
         private string _newName = string.Empty;
         private string _newDescription = string.Empty;
         private string _editName = string.Empty;
         private string _editDescription = string.Empty;
-        private string _statusText = "Processes tab is ready.";
+        private string _statusText = ComfortLocalization.Get("Processes_Status_Ready");
         private bool _isBusy;
 
         public ProcessesViewModel(IProcessesClient processesClient, AuthSession session)
@@ -39,7 +41,7 @@ namespace InnovateTaskManagerApp.UI.ViewModels
 
         public ProcessResponse? SelectedProcess
         {
-            get { return _selectedProcess; }
+            get => _selectedProcess;
             set
             {
                 bool changed = SetProperty(ref _selectedProcess, value);
@@ -53,37 +55,37 @@ namespace InnovateTaskManagerApp.UI.ViewModels
 
         public string NewName
         {
-            get { return _newName; }
-            set { SetProperty(ref _newName, value); }
+            get => _newName;
+            set => SetProperty(ref _newName, value);
         }
 
         public string NewDescription
         {
-            get { return _newDescription; }
-            set { SetProperty(ref _newDescription, value); }
+            get => _newDescription;
+            set => SetProperty(ref _newDescription, value);
         }
 
         public string EditName
         {
-            get { return _editName; }
-            set { SetProperty(ref _editName, value); }
+            get => _editName;
+            set => SetProperty(ref _editName, value);
         }
 
         public string EditDescription
         {
-            get { return _editDescription; }
-            set { SetProperty(ref _editDescription, value); }
+            get => _editDescription;
+            set => SetProperty(ref _editDescription, value);
         }
 
         public string StatusText
         {
-            get { return _statusText; }
-            set { SetProperty(ref _statusText, value); }
+            get => _statusText;
+            set => SetProperty(ref _statusText, value);
         }
 
         public bool IsBusy
         {
-            get { return _isBusy; }
+            get => _isBusy;
             private set
             {
                 if (SetProperty(ref _isBusy, value))
@@ -92,10 +94,15 @@ namespace InnovateTaskManagerApp.UI.ViewModels
                 }
             }
         }
-        public string CurrentRoleText
-        {
-            get { return _session.CurrentRole ?? "Unknown"; }
-        }
+
+        public string CurrentRoleText => _session.CurrentRole ?? ComfortLocalization.Get("Common_Unknown");
+
+        public bool HasSelectedProcess => SelectedProcess != null;
+
+        public bool CanManageProcesses =>
+            string.Equals(_session.CurrentRole, "Admin", StringComparison.OrdinalIgnoreCase);
+
+        public bool CanEditSelectedProcess => CanManageProcesses && SelectedProcess != null;
 
         public AsyncDelegateCommand RefreshCommand { get; }
         public AsyncDelegateCommand CreateCommand { get; }
@@ -113,15 +120,17 @@ namespace InnovateTaskManagerApp.UI.ViewModels
             try
             {
                 IsBusy = true;
-                StatusText = "Loading processes...";
+                StatusText = ComfortLocalization.Get("Processes_Status_Loading");
 
                 await LoadAllDataAsync();
 
-                StatusText = "Processes loaded: " + Processes.Count + ".";
+                StatusText = string.Format(
+                    ComfortLocalization.Get("Processes_Status_Loaded"),
+                    Processes.Count);
             }
             catch (Exception ex)
             {
-                StatusText = "Load failed: " + ex.Message;
+                StatusText = $"{ComfortLocalization.Get("Common_LoadFailed")} {ex.Message}";
             }
             finally
             {
@@ -135,13 +144,13 @@ namespace InnovateTaskManagerApp.UI.ViewModels
             {
                 if (string.IsNullOrWhiteSpace(NewName))
                 {
-                    StatusText = "Process name is required.";
+                    StatusText = ComfortLocalization.Get("Processes_Status_NameRequired");
                     return;
                 }
 
                 IsBusy = true;
 
-                CreateProcessRequest request = new CreateProcessRequest
+                CreateProcessRequest request = new()
                 {
                     Name = NewName.Trim(),
                     Description = NormalizeOptionalText(NewDescription)
@@ -152,11 +161,11 @@ namespace InnovateTaskManagerApp.UI.ViewModels
                 ResetCreateFields();
                 await LoadAllDataAsync(created.Id);
 
-                StatusText = "Process created. Id = " + created.Id;
+                StatusText = $"{ComfortLocalization.Get("Processes_Status_Created")}{Environment.NewLine}Id = {created.Id}";
             }
             catch (Exception ex)
             {
-                StatusText = "Create failed: " + ex.Message;
+                StatusText = $"{ComfortLocalization.Get("Common_CreateFailed")} {ex.Message}";
             }
             finally
             {
@@ -170,13 +179,13 @@ namespace InnovateTaskManagerApp.UI.ViewModels
             {
                 if (SelectedProcess == null)
                 {
-                    StatusText = "Select a process first.";
+                    StatusText = ComfortLocalization.Get("Processes_Status_SelectFirst");
                     return;
                 }
 
                 if (string.IsNullOrWhiteSpace(EditName))
                 {
-                    StatusText = "Process name is required.";
+                    StatusText = ComfortLocalization.Get("Processes_Status_NameRequired");
                     return;
                 }
 
@@ -184,7 +193,7 @@ namespace InnovateTaskManagerApp.UI.ViewModels
 
                 int processId = SelectedProcess.Id;
 
-                UpdateProcessRequest request = new UpdateProcessRequest
+                UpdateProcessRequest request = new()
                 {
                     Name = EditName.Trim(),
                     Description = NormalizeOptionalText(EditDescription)
@@ -193,11 +202,11 @@ namespace InnovateTaskManagerApp.UI.ViewModels
                 await _processesClient.Update(processId, request);
                 await LoadAllDataAsync(processId);
 
-                StatusText = "Process updated. Id = " + processId;
+                StatusText = $"{ComfortLocalization.Get("Processes_Status_Updated")}{Environment.NewLine}Id = {processId}";
             }
             catch (Exception ex)
             {
-                StatusText = "Update failed: " + ex.Message;
+                StatusText = $"{ComfortLocalization.Get("Common_UpdateFailed")} {ex.Message}";
             }
             finally
             {
@@ -211,22 +220,22 @@ namespace InnovateTaskManagerApp.UI.ViewModels
             {
                 if (SelectedProcess == null)
                 {
-                    StatusText = "Select a process first.";
+                    StatusText = ComfortLocalization.Get("Processes_Status_SelectFirst");
                     return;
                 }
 
                 IsBusy = true;
 
                 int id = SelectedProcess.Id;
-                await _processesClient.Delete(id);
 
+                await _processesClient.Delete(id);
                 await LoadAllDataAsync();
 
-                StatusText = "Process deleted. Id = " + id;
+                StatusText = $"{ComfortLocalization.Get("Processes_Status_Deleted")}{Environment.NewLine}Id = {id}";
             }
             catch (Exception ex)
             {
-                StatusText = "Delete failed: " + ex.Message;
+                StatusText = $"{ComfortLocalization.Get("Common_DeleteFailed")} {ex.Message}";
             }
             finally
             {
@@ -237,7 +246,7 @@ namespace InnovateTaskManagerApp.UI.ViewModels
         private Task ExecuteClearSelectionAsync()
         {
             SelectedProcess = null;
-            StatusText = "Selection cleared.";
+            StatusText = ComfortLocalization.Get("Common_SelectionCleared");
             return Task.CompletedTask;
         }
 
@@ -270,11 +279,13 @@ namespace InnovateTaskManagerApp.UI.ViewModels
             if (SelectedProcess == null)
             {
                 ResetEditFields();
+                RaiseViewStateProperties();
                 return;
             }
 
             EditName = SelectedProcess.Name;
             EditDescription = SelectedProcess.Description ?? string.Empty;
+            RaiseViewStateProperties();
         }
 
         private void RefreshSelectedProcessTasks()
@@ -318,12 +329,21 @@ namespace InnovateTaskManagerApp.UI.ViewModels
             UpdateCommand.RaiseCanExecuteChanged();
             DeleteCommand.RaiseCanExecuteChanged();
             ClearSelectionCommand.RaiseCanExecuteChanged();
+
+            RaiseViewStateProperties();
+        }
+
+        private void RaiseViewStateProperties()
+        {
+            RaisePropertyChanged(nameof(HasSelectedProcess));
+            RaisePropertyChanged(nameof(CanManageProcesses));
+            RaisePropertyChanged(nameof(CanEditSelectedProcess));
+            RaisePropertyChanged(nameof(CurrentRoleText));
         }
 
         private static void ReplaceCollection<T>(ObservableCollection<T> collection, IEnumerable<T> items)
         {
             collection.Clear();
-
             foreach (T item in items)
             {
                 collection.Add(item);

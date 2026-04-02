@@ -1,5 +1,6 @@
 ﻿using System.Net.Http;
 using System.Windows;
+using Client.Resources;
 using InnovateTaskManagerApp.Application.Interfaces;
 using InnovateTaskManagerApp.Application.Services;
 using InnovateTaskManagerApp.Application.Session;
@@ -14,9 +15,16 @@ namespace InnovateTaskManagerApp
     {
         private const string ApiBaseUrl = "https://localhost:7263/";
 
+        protected override void OnStartup(StartupEventArgs e)
+        {
+            ShutdownMode = ShutdownMode.OnLastWindowClose;
+            LocalizationManager.ApplyStartupCulture();
+            base.OnStartup(e);
+        }
+
         protected override Window CreateShell()
         {
-            return Container.Resolve<LoginWindow>();
+            return Container.Resolve<LanguageSelectionWindow>();
         }
 
         protected override void RegisterTypes(IContainerRegistry containerRegistry)
@@ -40,6 +48,7 @@ namespace InnovateTaskManagerApp
             containerRegistry.Register<PrioritiesViewModel>();
             containerRegistry.Register<DebugViewModel>();
 
+            containerRegistry.Register<LanguageSelectionWindow>();
             containerRegistry.Register<LoginWindow>();
             containerRegistry.Register<RegisterWindow>();
             containerRegistry.Register<MainWindow>();
@@ -47,8 +56,11 @@ namespace InnovateTaskManagerApp
 
         private HttpClient CreateHttpClient()
         {
-            HttpClient client = new HttpClient();
-            client.BaseAddress = new Uri(ApiBaseUrl, UriKind.Absolute);
+            HttpClient client = new HttpClient
+            {
+                BaseAddress = new Uri(ApiBaseUrl, UriKind.Absolute)
+            };
+
             return client;
         }
     }

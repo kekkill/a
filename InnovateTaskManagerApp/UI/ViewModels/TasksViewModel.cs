@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using Client.Resources;
 using InnovateTaskManagerApp.Application.Commands;
 using InnovateTaskManagerApp.Application.Interfaces;
 using InnovateTaskManagerApp.Application.Models;
@@ -26,13 +27,13 @@ namespace InnovateTaskManagerApp.UI.ViewModels
 
         private string _editTitle = string.Empty;
         private string _editDescription = string.Empty;
-        private string _editStatus = "New";
+        private string _editStatus = ComfortLocalization.Get("Common_StatusNew");
         private int? _editPriorityId;
         private int? _editProcessId;
         private int? _editAssignedToUserId;
         private DateTime? _editDueDate;
 
-        private string _statusText = "Tasks tab is ready.";
+        private string _statusText = ComfortLocalization.Get("Tasks_Status_Ready");
         private bool _isBusy;
 
         public TasksViewModel(
@@ -54,9 +55,9 @@ namespace InnovateTaskManagerApp.UI.ViewModels
             AvailableWorkers = new ObservableCollection<UserLookupResponse>();
             AvailableStatuses = new ObservableCollection<string>
             {
-                "New",
-                "InProgress",
-                "Done"
+                ComfortLocalization.Get("Common_StatusNew"),
+                ComfortLocalization.Get("Common_StatusInProgress"),
+                ComfortLocalization.Get("Common_StatusDone")
             };
 
             RefreshCommand = new AsyncDelegateCommand(ExecuteRefreshAsync, CanExecuteCommands);
@@ -74,104 +75,105 @@ namespace InnovateTaskManagerApp.UI.ViewModels
 
         public TaskResponse? SelectedTask
         {
-            get { return _selectedTask; }
+            get => _selectedTask;
             set
             {
                 bool changed = SetProperty(ref _selectedTask, value);
                 if (changed)
                 {
                     FillEditFieldsFromSelectedTask();
+                    RaiseViewStateProperties();
                 }
             }
         }
 
         public string NewTitle
         {
-            get { return _newTitle; }
-            set { SetProperty(ref _newTitle, value); }
+            get => _newTitle;
+            set => SetProperty(ref _newTitle, value);
         }
 
         public string NewDescription
         {
-            get { return _newDescription; }
-            set { SetProperty(ref _newDescription, value); }
+            get => _newDescription;
+            set => SetProperty(ref _newDescription, value);
         }
 
         public int? NewPriorityId
         {
-            get { return _newPriorityId; }
-            set { SetProperty(ref _newPriorityId, value); }
+            get => _newPriorityId;
+            set => SetProperty(ref _newPriorityId, value);
         }
 
         public int? NewProcessId
         {
-            get { return _newProcessId; }
-            set { SetProperty(ref _newProcessId, value); }
+            get => _newProcessId;
+            set => SetProperty(ref _newProcessId, value);
         }
 
         public int? NewAssignedToUserId
         {
-            get { return _newAssignedToUserId; }
-            set { SetProperty(ref _newAssignedToUserId, value); }
+            get => _newAssignedToUserId;
+            set => SetProperty(ref _newAssignedToUserId, value);
         }
 
         public DateTime? NewDueDate
         {
-            get { return _newDueDate; }
-            set { SetProperty(ref _newDueDate, value); }
+            get => _newDueDate;
+            set => SetProperty(ref _newDueDate, value);
         }
 
         public string EditTitle
         {
-            get { return _editTitle; }
-            set { SetProperty(ref _editTitle, value); }
+            get => _editTitle;
+            set => SetProperty(ref _editTitle, value);
         }
 
         public string EditDescription
         {
-            get { return _editDescription; }
-            set { SetProperty(ref _editDescription, value); }
+            get => _editDescription;
+            set => SetProperty(ref _editDescription, value);
         }
 
         public string EditStatus
         {
-            get { return _editStatus; }
-            set { SetProperty(ref _editStatus, value); }
+            get => _editStatus;
+            set => SetProperty(ref _editStatus, value);
         }
 
         public int? EditPriorityId
         {
-            get { return _editPriorityId; }
-            set { SetProperty(ref _editPriorityId, value); }
+            get => _editPriorityId;
+            set => SetProperty(ref _editPriorityId, value);
         }
 
         public int? EditProcessId
         {
-            get { return _editProcessId; }
-            set { SetProperty(ref _editProcessId, value); }
+            get => _editProcessId;
+            set => SetProperty(ref _editProcessId, value);
         }
 
         public int? EditAssignedToUserId
         {
-            get { return _editAssignedToUserId; }
-            set { SetProperty(ref _editAssignedToUserId, value); }
+            get => _editAssignedToUserId;
+            set => SetProperty(ref _editAssignedToUserId, value);
         }
 
         public DateTime? EditDueDate
         {
-            get { return _editDueDate; }
-            set { SetProperty(ref _editDueDate, value); }
+            get => _editDueDate;
+            set => SetProperty(ref _editDueDate, value);
         }
 
         public string StatusText
         {
-            get { return _statusText; }
-            set { SetProperty(ref _statusText, value); }
+            get => _statusText;
+            set => SetProperty(ref _statusText, value);
         }
 
         public bool IsBusy
         {
-            get { return _isBusy; }
+            get => _isBusy;
             private set
             {
                 if (SetProperty(ref _isBusy, value))
@@ -181,18 +183,14 @@ namespace InnovateTaskManagerApp.UI.ViewModels
             }
         }
 
-        public string CurrentRoleText
-        {
-            get { return _session.CurrentRole ?? "Unknown"; }
-        }
+        public string CurrentRoleText => _session.CurrentRole ?? ComfortLocalization.Get("Common_Unknown");
 
-        public bool IsWorker
-        {
-            get
-            {
-                return string.Equals(_session.CurrentRole, "Worker", StringComparison.OrdinalIgnoreCase);
-            }
-        }
+        public bool IsWorker =>
+            string.Equals(_session.CurrentRole, "Worker", StringComparison.OrdinalIgnoreCase);
+
+        public bool HasSelectedTask => SelectedTask != null;
+
+        public bool CanChooseWorker => !IsWorker;
 
         public AsyncDelegateCommand RefreshCommand { get; }
         public AsyncDelegateCommand CreateCommand { get; }
@@ -210,16 +208,18 @@ namespace InnovateTaskManagerApp.UI.ViewModels
             try
             {
                 IsBusy = true;
-                StatusText = "Loading task data...";
+                StatusText = ComfortLocalization.Get("Tasks_Status_Loading");
 
                 await LoadReferenceDataAsync();
                 await LoadTasksAsync();
 
-                StatusText = $"Tasks loaded: {Tasks.Count}.";
+                StatusText = string.Format(
+                    ComfortLocalization.Get("Tasks_Status_Loaded"),
+                    Tasks.Count);
             }
             catch (Exception ex)
             {
-                StatusText = "Load failed: " + ex.Message;
+                StatusText = $"{ComfortLocalization.Get("Common_LoadFailed")} {ex.Message}";
             }
             finally
             {
@@ -233,13 +233,13 @@ namespace InnovateTaskManagerApp.UI.ViewModels
             {
                 if (string.IsNullOrWhiteSpace(NewTitle))
                 {
-                    StatusText = "Title is required.";
+                    StatusText = ComfortLocalization.Get("Tasks_Status_TitleRequired");
                     return;
                 }
 
                 IsBusy = true;
 
-                CreateTaskRequest request = new CreateTaskRequest
+                CreateTaskRequest request = new()
                 {
                     Title = NewTitle.Trim(),
                     Description = NormalizeOptionalText(NewDescription),
@@ -254,11 +254,11 @@ namespace InnovateTaskManagerApp.UI.ViewModels
                 ResetCreateFields();
                 await LoadTasksAsync(created.Id);
 
-                StatusText = "Task created. Id = " + created.Id;
+                StatusText = $"{ComfortLocalization.Get("Tasks_Status_Created")}{Environment.NewLine}Id = {created.Id}";
             }
             catch (Exception ex)
             {
-                StatusText = "Create failed: " + ex.Message;
+                StatusText = $"{ComfortLocalization.Get("Common_CreateFailed")} {ex.Message}";
             }
             finally
             {
@@ -272,19 +272,19 @@ namespace InnovateTaskManagerApp.UI.ViewModels
             {
                 if (SelectedTask == null)
                 {
-                    StatusText = "Select a task first.";
+                    StatusText = ComfortLocalization.Get("Tasks_Status_SelectFirst");
                     return;
                 }
 
                 if (string.IsNullOrWhiteSpace(EditTitle))
                 {
-                    StatusText = "Edit title is required.";
+                    StatusText = ComfortLocalization.Get("Tasks_Status_EditTitleRequired");
                     return;
                 }
 
                 if (string.IsNullOrWhiteSpace(EditStatus))
                 {
-                    StatusText = "Select a status.";
+                    StatusText = ComfortLocalization.Get("Tasks_Status_SelectStatus");
                     return;
                 }
 
@@ -292,7 +292,7 @@ namespace InnovateTaskManagerApp.UI.ViewModels
 
                 int taskId = SelectedTask.Id;
 
-                UpdateTaskRequest request = new UpdateTaskRequest
+                UpdateTaskRequest request = new()
                 {
                     Title = EditTitle.Trim(),
                     Description = NormalizeOptionalText(EditDescription),
@@ -306,11 +306,11 @@ namespace InnovateTaskManagerApp.UI.ViewModels
                 await _tasksClient.Update(taskId, request);
                 await LoadTasksAsync(taskId);
 
-                StatusText = "Task updated. Id = " + taskId;
+                StatusText = $"{ComfortLocalization.Get("Tasks_Status_Updated")}{Environment.NewLine}Id = {taskId}";
             }
             catch (Exception ex)
             {
-                StatusText = "Update failed: " + ex.Message;
+                StatusText = $"{ComfortLocalization.Get("Common_UpdateFailed")} {ex.Message}";
             }
             finally
             {
@@ -324,7 +324,7 @@ namespace InnovateTaskManagerApp.UI.ViewModels
             {
                 if (SelectedTask == null)
                 {
-                    StatusText = "Select a task first.";
+                    StatusText = ComfortLocalization.Get("Tasks_Status_SelectFirst");
                     return;
                 }
 
@@ -332,13 +332,13 @@ namespace InnovateTaskManagerApp.UI.ViewModels
 
                 int id = SelectedTask.Id;
                 await _tasksClient.Delete(id);
-
                 await LoadTasksAsync();
-                StatusText = "Task deleted. Id = " + id;
+
+                StatusText = $"{ComfortLocalization.Get("Tasks_Status_Deleted")}{Environment.NewLine}Id = {id}";
             }
             catch (Exception ex)
             {
-                StatusText = "Delete failed: " + ex.Message;
+                StatusText = $"{ComfortLocalization.Get("Common_DeleteFailed")} {ex.Message}";
             }
             finally
             {
@@ -349,7 +349,7 @@ namespace InnovateTaskManagerApp.UI.ViewModels
         private Task ExecuteClearSelectionAsync()
         {
             SelectedTask = null;
-            StatusText = "Selection cleared.";
+            StatusText = ComfortLocalization.Get("Common_SelectionCleared");
             return Task.CompletedTask;
         }
 
@@ -370,11 +370,12 @@ namespace InnovateTaskManagerApp.UI.ViewModels
                     AvailableWorkers.Add(new UserLookupResponse
                     {
                         Id = _session.CurrentUserId.Value,
-                        UserName = _session.CurrentUser?.UserName ?? "Me",
+                        UserName = _session.CurrentUser?.UserName ?? ComfortLocalization.Get("Common_Me"),
                         Role = _session.CurrentRole ?? "Worker"
                     });
 
                     NewAssignedToUserId = _session.CurrentUserId.Value;
+
                     if (SelectedTask == null)
                     {
                         EditAssignedToUserId = _session.CurrentUserId.Value;
@@ -447,7 +448,9 @@ namespace InnovateTaskManagerApp.UI.ViewModels
 
             EditTitle = SelectedTask.Title;
             EditDescription = SelectedTask.Description ?? string.Empty;
-            EditStatus = string.IsNullOrWhiteSpace(SelectedTask.Status) ? "New" : SelectedTask.Status;
+            EditStatus = string.IsNullOrWhiteSpace(SelectedTask.Status)
+                ? ComfortLocalization.Get("Common_StatusNew")
+                : SelectedTask.Status;
             EditPriorityId = SelectedTask.PriorityId;
             EditProcessId = SelectedTask.ProcessId;
             EditAssignedToUserId = SelectedTask.AssignedToUserId;
@@ -476,7 +479,7 @@ namespace InnovateTaskManagerApp.UI.ViewModels
         {
             EditTitle = string.Empty;
             EditDescription = string.Empty;
-            EditStatus = "New";
+            EditStatus = ComfortLocalization.Get("Common_StatusNew");
             EditPriorityId = null;
             EditProcessId = null;
             EditDueDate = null;
@@ -508,12 +511,21 @@ namespace InnovateTaskManagerApp.UI.ViewModels
             UpdateCommand.RaiseCanExecuteChanged();
             DeleteCommand.RaiseCanExecuteChanged();
             ClearSelectionCommand.RaiseCanExecuteChanged();
+
+            RaiseViewStateProperties();
+        }
+
+        private void RaiseViewStateProperties()
+        {
+            RaisePropertyChanged(nameof(CurrentRoleText));
+            RaisePropertyChanged(nameof(IsWorker));
+            RaisePropertyChanged(nameof(HasSelectedTask));
+            RaisePropertyChanged(nameof(CanChooseWorker));
         }
 
         private static void ReplaceCollection<T>(ObservableCollection<T> collection, IEnumerable<T> items)
         {
             collection.Clear();
-
             foreach (T item in items)
             {
                 collection.Add(item);

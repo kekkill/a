@@ -4,6 +4,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:prism="http://prismlibrary.com/"
+             xmlns:res="clr-namespace:Client.Resources"
              prism:ViewModelLocator.AutoWireViewModel="True"
              mc:Ignorable="d"
              MinWidth="920"
@@ -24,13 +25,13 @@
             </Grid.ColumnDefinitions>
 
             <StackPanel>
-                <TextBlock Text="Tasks"
+                <TextBlock Text="{x:Static res:Strings.TasksView_Title}"
                            FontSize="22"
                            FontWeight="SemiBold"/>
-                <TextBlock Text="Create tasks, update them and review current status."
+                <TextBlock Text="{x:Static res:Strings.TasksView_Subtitle}"
                            Margin="0,4,0,0"
                            Foreground="#666676"/>
-                <TextBlock Text="Workers can assign tasks only to themselves. Managers and Admins can assign any worker."
+                <TextBlock Text="{x:Static res:Strings.TasksView_RoleHint}"
                            Margin="0,6,0,0"
                            Foreground="#7A7A7A"
                            TextWrapping="Wrap"/>
@@ -52,12 +53,12 @@
         <StackPanel Grid.Row="1"
                     Orientation="Horizontal"
                     Margin="0,0,0,14">
-            <Button Content="Refresh"
+            <Button Content="{x:Static res:Strings.Common_Refresh}"
                     Width="110"
                     Height="32"
                     Margin="0,0,10,0"
                     Command="{Binding RefreshCommand}" />
-            <Button Content="Clear selection"
+            <Button Content="{x:Static res:Strings.Common_ClearSelection}"
                     Width="130"
                     Height="32"
                     Command="{Binding ClearSelectionCommand}" />
@@ -87,13 +88,13 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <TextBlock Text="New task"
+                    <TextBlock Text="{x:Static res:Strings.TasksView_NewTask}"
                                FontSize="16"
                                FontWeight="SemiBold" />
 
                     <TextBlock Grid.Row="1"
                                Margin="0,12,0,6"
-                               Text="Title" />
+                               Text="{x:Static res:Strings.Common_Title}" />
 
                     <TextBox Grid.Row="2"
                              Text="{Binding NewTitle, UpdateSourceTrigger=PropertyChanged}"
@@ -102,7 +103,7 @@
 
                     <TextBlock Grid.Row="3"
                                Margin="0,12,0,6"
-                               Text="Description" />
+                               Text="{x:Static res:Strings.Common_Description}" />
 
                     <TextBox Grid.Row="4"
                              Text="{Binding NewDescription, UpdateSourceTrigger=PropertyChanged}"
@@ -124,7 +125,7 @@
                         </Grid.ColumnDefinitions>
 
                         <StackPanel Grid.Row="0" Grid.Column="0">
-                            <TextBlock Text="Process" Margin="0,0,0,6" />
+                            <TextBlock Text="{x:Static res:Strings.Common_Process}" Margin="0,0,0,6" />
                             <ComboBox ItemsSource="{Binding AvailableProcesses}"
                                       DisplayMemberPath="Name"
                                       SelectedValuePath="Id"
@@ -133,7 +134,7 @@
                         </StackPanel>
 
                         <StackPanel Grid.Row="0" Grid.Column="2">
-                            <TextBlock Text="Priority" Margin="0,0,0,6" />
+                            <TextBlock Text="{x:Static res:Strings.Common_Priority}" Margin="0,0,0,6" />
                             <ComboBox ItemsSource="{Binding AvailablePriorities}"
                                       DisplayMemberPath="Name"
                                       SelectedValuePath="Id"
@@ -142,7 +143,7 @@
                         </StackPanel>
 
                         <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,12,0,0">
-                            <TextBlock Text="Assigned worker" Margin="0,0,0,6" />
+                            <TextBlock Text="{x:Static res:Strings.Common_AssignedWorker}" Margin="0,0,0,6" />
                             <ComboBox ItemsSource="{Binding AvailableWorkers}"
                                       DisplayMemberPath="UserName"
                                       SelectedValuePath="Id"
@@ -152,14 +153,14 @@
                         </StackPanel>
 
                         <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,12,0,0">
-                            <TextBlock Text="Due date" Margin="0,0,0,6" />
+                            <TextBlock Text="{x:Static res:Strings.Common_DueDate}" Margin="0,0,0,6" />
                             <DatePicker SelectedDate="{Binding NewDueDate, Mode=TwoWay}"
                                         Height="32" />
                         </StackPanel>
                     </Grid>
 
                     <Button Grid.Row="6"
-                            Content="Create"
+                            Content="{x:Static res:Strings.Common_Create}"
                             Width="110"
                             Height="32"
                             Margin="0,16,0,0"
@@ -186,17 +187,17 @@
                     </Grid.RowDefinitions>
 
                     <StackPanel>
-                        <TextBlock Text="Selected task"
+                        <TextBlock Text="{x:Static res:Strings.TasksView_SelectedTask}"
                                    FontSize="16"
                                    FontWeight="SemiBold" />
                         <TextBlock Margin="0,4,0,0"
                                    Foreground="#666676"
-                                   Text="Choose a row in the table and edit it here." />
+                                   Text="{x:Static res:Strings.TasksView_SelectedTaskHint}" />
                     </StackPanel>
 
                     <TextBlock Grid.Row="1"
                                Margin="0,12,0,6"
-                               Text="Title" />
+                               Text="{x:Static res:Strings.Common_Title}" />
 
                     <TextBox Grid.Row="2"
                              Text="{Binding EditTitle, UpdateSourceTrigger=PropertyChanged}"
@@ -206,7 +207,7 @@
 
                     <TextBlock Grid.Row="3"
                                Margin="0,12,0,6"
-                               Text="Description" />
+                               Text="{x:Static res:Strings.Common_Description}" />
 
                     <TextBox Grid.Row="4"
                              Text="{Binding EditDescription, UpdateSourceTrigger=PropertyChanged}"
@@ -230,7 +231,7 @@
                         </Grid.ColumnDefinitions>
 
                         <StackPanel Grid.Row="0" Grid.Column="0">
-                            <TextBlock Text="Status" Margin="0,0,0,6" />
+                            <TextBlock Text="{x:Static res:Strings.Common_Status}" Margin="0,0,0,6" />
                             <ComboBox ItemsSource="{Binding AvailableStatuses}"
                                       SelectedItem="{Binding EditStatus, Mode=TwoWay}"
                                       Height="32"
@@ -238,7 +239,7 @@
                         </StackPanel>
 
                         <StackPanel Grid.Row="0" Grid.Column="2">
-                            <TextBlock Text="Priority" Margin="0,0,0,6" />
+                            <TextBlock Text="{x:Static res:Strings.Common_Priority}" Margin="0,0,0,6" />
                             <ComboBox ItemsSource="{Binding AvailablePriorities}"
                                       DisplayMemberPath="Name"
                                       SelectedValuePath="Id"
@@ -248,7 +249,7 @@
                         </StackPanel>
 
                         <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,12,0,0">
-                            <TextBlock Text="Process" Margin="0,0,0,6" />
+                            <TextBlock Text="{x:Static res:Strings.Common_Process}" Margin="0,0,0,6" />
                             <ComboBox ItemsSource="{Binding AvailableProcesses}"
                                       DisplayMemberPath="Name"
                                       SelectedValuePath="Id"
@@ -258,7 +259,7 @@
                         </StackPanel>
 
                         <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,12,0,0">
-                            <TextBlock Text="Assigned worker" Margin="0,0,0,6" />
+                            <TextBlock Text="{x:Static res:Strings.Common_AssignedWorker}" Margin="0,0,0,6" />
                             <ComboBox ItemsSource="{Binding AvailableWorkers}"
                                       DisplayMemberPath="UserName"
                                       SelectedValuePath="Id"
@@ -268,7 +269,7 @@
                         </StackPanel>
 
                         <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,12,0,0">
-                            <TextBlock Text="Due date" Margin="0,0,0,6" />
+                            <TextBlock Text="{x:Static res:Strings.Common_DueDate}" Margin="0,0,0,6" />
                             <DatePicker SelectedDate="{Binding EditDueDate, Mode=TwoWay}"
                                         Height="32"
                                         IsEnabled="{Binding HasSelectedTask}" />
@@ -278,13 +279,13 @@
                     <StackPanel Grid.Row="6"
                                 Orientation="Horizontal"
                                 Margin="0,16,0,0">
-                        <Button Content="Update"
+                        <Button Content="{x:Static res:Strings.Common_Update}"
                                 Width="110"
                                 Height="32"
                                 Margin="0,0,10,0"
                                 Command="{Binding UpdateCommand}"
                                 IsEnabled="{Binding HasSelectedTask}" />
-                        <Button Content="Delete"
+                        <Button Content="{x:Static res:Strings.Common_Delete}"
                                 Width="110"
                                 Height="32"
                                 Command="{Binding DeleteCommand}"
@@ -324,8 +325,13 @@
                             BorderThickness="1"
                             CornerRadius="12"
                             VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Tasks.Count, StringFormat=Tasks: {0}}"
-                                   FontWeight="SemiBold"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{x:Static res:Strings.TasksView_TasksCountLabel}"
+                                       FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding Tasks.Count}"
+                                       Margin="4,0,0,0"
+                                       FontWeight="SemiBold"/>
+                        </StackPanel>
                     </Border>
                 </Grid>
             </Border>
@@ -343,20 +349,34 @@
                           CanUserAddRows="False"
                           SelectionMode="Single">
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="Id" Binding="{Binding Id}" Width="70" />
-                        <DataGridTextColumn Header="Title" Binding="{Binding Title}" Width="180" />
-                        <DataGridTextColumn Header="Process" Binding="{Binding ProcessName}" Width="160" />
-                        <DataGridTextColumn Header="Assigned to" Binding="{Binding AssignedToUserName}" Width="150" />
-                        <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="120" />
-                        <DataGridTextColumn Header="Priority" Binding="{Binding PriorityName}" Width="140" />
-                        <DataGridTextColumn Header="Due date"
+                        <DataGridTextColumn Header="{x:Static res:Strings.Common_Id}"
+                                            Binding="{Binding Id}"
+                                            Width="70" />
+                        <DataGridTextColumn Header="{x:Static res:Strings.Common_Title}"
+                                            Binding="{Binding Title}"
+                                            Width="180" />
+                        <DataGridTextColumn Header="{x:Static res:Strings.Common_Process}"
+                                            Binding="{Binding ProcessName}"
+                                            Width="160" />
+                        <DataGridTextColumn Header="{x:Static res:Strings.Common_AssignedTo}"
+                                            Binding="{Binding AssignedToUserName}"
+                                            Width="150" />
+                        <DataGridTextColumn Header="{x:Static res:Strings.Common_Status}"
+                                            Binding="{Binding Status}"
+                                            Width="120" />
+                        <DataGridTextColumn Header="{x:Static res:Strings.Common_Priority}"
+                                            Binding="{Binding PriorityName}"
+                                            Width="140" />
+                        <DataGridTextColumn Header="{x:Static res:Strings.Common_DueDate}"
                                             Binding="{Binding DueDate, StringFormat={}{0:yyyy-MM-dd}}"
                                             Width="140" />
-                        <DataGridTextColumn Header="Completed"
+                        <DataGridTextColumn Header="{x:Static res:Strings.Common_Completed}"
                                             Binding="{Binding CompletedAt, StringFormat={}{0:yyyy-MM-dd HH:mm}}"
                                             Width="160" />
-                        <DataGridTextColumn Header="Created by" Binding="{Binding CreatedByUserName}" Width="150" />
-                        <DataGridTextColumn Header="Created"
+                        <DataGridTextColumn Header="{x:Static res:Strings.Common_CreatedBy}"
+                                            Binding="{Binding CreatedByUserName}"
+                                            Width="150" />
+                        <DataGridTextColumn Header="{x:Static res:Strings.Common_Created}"
                                             Binding="{Binding CreatedAt, StringFormat={}{0:yyyy-MM-dd HH:mm}}"
                                             Width="160" />
                     </DataGrid.Columns>

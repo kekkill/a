@@ -1,4 +1,5 @@
-﻿using InnovateTaskManagerApp.Application.Commands;
+﻿using Client.Resources;
+using InnovateTaskManagerApp.Application.Commands;
 using InnovateTaskManagerApp.Application.Interfaces;
 using InnovateTaskManagerApp.Application.Models;
 using InnovateTaskManagerApp.UI.Views;
@@ -28,31 +29,31 @@ namespace InnovateTaskManagerApp.UI.ViewModels
 
         public string UserName
         {
-            get { return _userName; }
-            set { SetProperty(ref _userName, value); }
+            get => _userName;
+            set => SetProperty(ref _userName, value);
         }
 
         public string Password
         {
-            get { return _password; }
-            set { SetProperty(ref _password, value); }
+            get => _password;
+            set => SetProperty(ref _password, value);
         }
 
         public string ConfirmPassword
         {
-            get { return _confirmPassword; }
-            set { SetProperty(ref _confirmPassword, value); }
+            get => _confirmPassword;
+            set => SetProperty(ref _confirmPassword, value);
         }
 
         public string ErrorText
         {
-            get { return _errorText; }
-            set { SetProperty(ref _errorText, value); }
+            get => _errorText;
+            set => SetProperty(ref _errorText, value);
         }
 
         public bool IsBusy
         {
-            get { return _isBusy; }
+            get => _isBusy;
             private set
             {
                 if (SetProperty(ref _isBusy, value))
@@ -78,19 +79,19 @@ namespace InnovateTaskManagerApp.UI.ViewModels
 
                 if (string.IsNullOrWhiteSpace(UserName))
                 {
-                    ErrorText = "UserName is required.";
+                    ErrorText = ComfortLocalization.Get("Register_Error_UserNameRequired");
                     return;
                 }
 
                 if (string.IsNullOrWhiteSpace(Password))
                 {
-                    ErrorText = "Password is required.";
+                    ErrorText = ComfortLocalization.Get("Register_Error_PasswordRequired");
                     return;
                 }
 
                 if (Password != ConfirmPassword)
                 {
-                    ErrorText = "Passwords do not match.";
+                    ErrorText = ComfortLocalization.Get("Register_Error_PasswordMismatch");
                     return;
                 }
 

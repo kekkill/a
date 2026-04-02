@@ -2,6 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:prism="http://prismlibrary.com/"
+             xmlns:res="clr-namespace:Client.Resources"
              prism:ViewModelLocator.AutoWireViewModel="True">
 
     <Grid Margin="16">
@@ -12,10 +13,10 @@
         </Grid.RowDefinitions>
 
         <StackPanel Margin="0,0,0,14">
-            <TextBlock Text="Service check"
+            <TextBlock Text="{x:Static res:Strings.DebugView_Title}"
                        FontSize="20"
                        FontWeight="SemiBold"/>
-            <TextBlock Text="Api access check"
+            <TextBlock Text="{x:Static res:Strings.DebugView_Subtitle}"
                        Margin="0,4,0,0"
                        Foreground="#666666"/>
         </StackPanel>
@@ -23,13 +24,13 @@
         <StackPanel Grid.Row="1"
                     Orientation="Horizontal"
                     Margin="0,0,0,12">
-            <Button Content="Ping"
+            <Button Content="{x:Static res:Strings.DebugView_Ping}"
                     Width="110"
                     Height="32"
                     Margin="0,0,10,0"
                     Command="{Binding PingCommand}"/>
 
-            <Button Content="Who am I"
+            <Button Content="{x:Static res:Strings.DebugView_WhoAmI}"
                     Width="110"
                     Height="32"
                     Command="{Binding MeCommand}"/>
