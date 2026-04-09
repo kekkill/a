@@ -11,9 +11,9 @@ namespace InnovateTaskManagerApp.UI.ViewModels
     public class TasksViewModel : BindableBase
     {
         private readonly ITasksClient _tasksClient;
-        private readonly IPrioritiesClient _prioritiesClient;
-        private readonly IProcessesClient _processesClient;
-        private readonly IUsersClient _usersClient;
+        private readonly ITaskReferenceDataService _taskReferenceDataService;
+        private readonly ITaskListService _taskListService;
+        private readonly ITaskAssignmentPolicy _taskAssignmentPolicy;
         private readonly AuthSession _session;
 
         private TaskResponse? _selectedTask;
@@ -38,15 +38,15 @@ namespace InnovateTaskManagerApp.UI.ViewModels
 
         public TasksViewModel(
             ITasksClient tasksClient,
-            IPrioritiesClient prioritiesClient,
-            IProcessesClient processesClient,
-            IUsersClient usersClient,
+            ITaskReferenceDataService taskReferenceDataService,
+            ITaskListService taskListService,
+            ITaskAssignmentPolicy taskAssignmentPolicy,
             AuthSession session)
         {
             _tasksClient = tasksClient;
-            _prioritiesClient = prioritiesClient;
-            _processesClient = processesClient;
-            _usersClient = usersClient;
+            _taskReferenceDataService = taskReferenceDataService;
+            _taskListService = taskListService;
+            _taskAssignmentPolicy = taskAssignmentPolicy;
             _session = session;
 
             Tasks = new ObservableCollection<TaskResponse>();
@@ -185,12 +185,11 @@ namespace InnovateTaskManagerApp.UI.ViewModels
 
         public string CurrentRoleText => _session.CurrentRole ?? ComfortLocalization.Get("Common_Unknown");
 
-        public bool IsWorker =>
-            string.Equals(_session.CurrentRole, "Worker", StringComparison.OrdinalIgnoreCase);
+        public bool IsWorker => !_taskAssignmentPolicy.CanChooseWorker();
 
         public bool HasSelectedTask => SelectedTask != null;
 
-        public bool CanChooseWorker => !IsWorker;
+        public bool CanChooseWorker => _taskAssignmentPolicy.CanChooseWorker();
 
         public AsyncDelegateCommand RefreshCommand { get; }
         public AsyncDelegateCommand CreateCommand { get; }
@@ -245,7 +244,7 @@ namespace InnovateTaskManagerApp.UI.ViewModels
                     Description = NormalizeOptionalText(NewDescription),
                     PriorityId = NewPriorityId,
                     ProcessId = NewProcessId,
-                    AssignedToUserId = ResolveAssignedUserIdForCreate(),
+                    AssignedToUserId = _taskAssignmentPolicy.ResolveAssignedUserIdForCreate(NewAssignedToUserId),
                     DueDate = NewDueDate
                 };
 
@@ -299,7 +298,7 @@ namespace InnovateTaskManagerApp.UI.ViewModels
                     Status = EditStatus,
                     PriorityId = EditPriorityId,
                     ProcessId = EditProcessId,
-                    AssignedToUserId = ResolveAssignedUserIdForUpdate(),
+                    AssignedToUserId = _taskAssignmentPolicy.ResolveAssignedUserIdForUpdate(SelectedTask, EditAssignedToUserId),
                     DueDate = EditDueDate
                 };
 
@@ -355,87 +354,28 @@ namespace InnovateTaskManagerApp.UI.ViewModels
 
         private async Task LoadReferenceDataAsync()
         {
-            List<PriorityResponse> priorities = await _prioritiesClient.GetAll();
-            ReplaceCollection(AvailablePriorities, priorities);
+            TaskReferenceData data = await _taskReferenceDataService.LoadAsync();
 
-            List<ProcessResponse> processes = await _processesClient.GetMyProcesses();
-            ReplaceCollection(AvailableProcesses, processes);
+            ReplaceCollection(AvailablePriorities, data.Priorities);
+            ReplaceCollection(AvailableProcesses, data.Processes);
+            ReplaceCollection(AvailableWorkers, data.Workers);
 
-            if (IsWorker)
+            NewAssignedToUserId = data.DefaultAssignedUserId;
+
+            if (SelectedTask == null)
             {
-                AvailableWorkers.Clear();
-
-                if (_session.CurrentUserId.HasValue)
-                {
-                    AvailableWorkers.Add(new UserLookupResponse
-                    {
-                        Id = _session.CurrentUserId.Value,
-                        UserName = _session.CurrentUser?.UserName ?? ComfortLocalization.Get("Common_Me"),
-                        Role = _session.CurrentRole ?? "Worker"
-                    });
-
-                    NewAssignedToUserId = _session.CurrentUserId.Value;
-
-                    if (SelectedTask == null)
-                    {
-                        EditAssignedToUserId = _session.CurrentUserId.Value;
-                    }
-                }
-            }
-            else
-            {
-                List<UserLookupResponse> workers = await _usersClient.GetWorkers();
-                ReplaceCollection(AvailableWorkers, workers);
+                EditAssignedToUserId = data.DefaultAssignedUserId;
             }
         }
 
         private async Task LoadTasksAsync(int? taskIdToReselect = null)
         {
-            int? selectedTaskId = taskIdToReselect;
+            int? selectedTaskId = taskIdToReselect ?? SelectedTask?.Id;
 
-            if (!selectedTaskId.HasValue && SelectedTask != null)
-            {
-                selectedTaskId = SelectedTask.Id;
-            }
+            TaskListLoadResult result = await _taskListService.LoadAsync(selectedTaskId);
 
-            List<TaskResponse> tasks = await _tasksClient.GetMyTasks();
-            ReplaceCollection(Tasks, tasks);
-
-            SelectedTask = null;
-
-            if (selectedTaskId.HasValue)
-            {
-                TaskResponse? taskToSelect = Tasks.FirstOrDefault(x => x.Id == selectedTaskId.Value);
-                if (taskToSelect != null)
-                {
-                    SelectedTask = taskToSelect;
-                }
-            }
-        }
-
-        private int? ResolveAssignedUserIdForCreate()
-        {
-            if (IsWorker)
-            {
-                return _session.CurrentUserId;
-            }
-
-            return NewAssignedToUserId;
-        }
-
-        private int? ResolveAssignedUserIdForUpdate()
-        {
-            if (SelectedTask == null)
-            {
-                return null;
-            }
-
-            if (IsWorker)
-            {
-                return _session.CurrentUserId ?? SelectedTask.AssignedToUserId;
-            }
-
-            return EditAssignedToUserId ?? SelectedTask.AssignedToUserId;
+            ReplaceCollection(Tasks, result.Tasks);
+            SelectedTask = result.SelectedTask;
         }
 
         private void FillEditFieldsFromSelectedTask()
@@ -464,15 +404,7 @@ namespace InnovateTaskManagerApp.UI.ViewModels
             NewPriorityId = null;
             NewProcessId = null;
             NewDueDate = null;
-
-            if (IsWorker)
-            {
-                NewAssignedToUserId = _session.CurrentUserId;
-            }
-            else
-            {
-                NewAssignedToUserId = null;
-            }
+            NewAssignedToUserId = _taskAssignmentPolicy.GetDefaultAssignedUserId();
         }
 
         private void ResetEditFields()
@@ -483,15 +415,7 @@ namespace InnovateTaskManagerApp.UI.ViewModels
             EditPriorityId = null;
             EditProcessId = null;
             EditDueDate = null;
-
-            if (IsWorker)
-            {
-                EditAssignedToUserId = _session.CurrentUserId;
-            }
-            else
-            {
-                EditAssignedToUserId = null;
-            }
+            EditAssignedToUserId = _taskAssignmentPolicy.GetDefaultAssignedUserId();
         }
 
         private static string? NormalizeOptionalText(string? text)

@@ -6,6 +6,7 @@ using InnovateTaskManagerApp.Application.Services;
 using InnovateTaskManagerApp.Application.Session;
 using InnovateTaskManagerApp.UI.ViewModels;
 using InnovateTaskManagerApp.UI.Views;
+using Microsoft.Extensions.Configuration;
 using Prism.DryIoc;
 using Prism.Ioc;
 
@@ -13,7 +14,15 @@ namespace InnovateTaskManagerApp
 {
     public partial class App : PrismApplication
     {
-        private const string ApiBaseUrl = "https://localhost:7263/";
+        private readonly IConfiguration _configuration;
+
+        public App()
+        {
+            _configuration = new ConfigurationBuilder()
+                .SetBasePath(AppContext.BaseDirectory)
+                .AddJsonFile("appsettings.json", optional: false, reloadOnChange: false)
+                .Build();
+        }
 
         protected override void OnStartup(StartupEventArgs e)
         {
@@ -32,12 +41,16 @@ namespace InnovateTaskManagerApp
             containerRegistry.RegisterSingleton<AuthSession>();
             containerRegistry.RegisterSingleton<HttpClient>(CreateHttpClient);
             containerRegistry.RegisterSingleton<IWindowService, WindowService>();
+            containerRegistry.RegisterSingleton<ITaskAssignmentPolicy, TaskAssignmentPolicy>();
 
             containerRegistry.Register<IAuthClient, AuthClient>();
             containerRegistry.Register<ITasksClient, TasksClient>();
             containerRegistry.Register<IPrioritiesClient, PrioritiesClient>();
             containerRegistry.Register<IProcessesClient, ProcessesClient>();
             containerRegistry.Register<IUsersClient, UsersClient>();
+
+            containerRegistry.Register<ITaskReferenceDataService, TaskReferenceDataService>();
+            containerRegistry.Register<ITaskListService, TaskListService>();
 
             containerRegistry.Register<SystemClient>();
 
@@ -56,12 +69,13 @@ namespace InnovateTaskManagerApp
 
         private HttpClient CreateHttpClient()
         {
-            HttpClient client = new HttpClient
-            {
-                BaseAddress = new Uri(ApiBaseUrl, UriKind.Absolute)
-            };
+            string baseUrl = _configuration["Api:BaseUrl"]
+                ?? throw new InvalidOperationException("Api:BaseUrl is not configured.");
 
-            return client;
+            return new HttpClient
+            {
+                BaseAddress = new Uri(baseUrl, UriKind.Absolute)
+            };
         }
     }
 }
