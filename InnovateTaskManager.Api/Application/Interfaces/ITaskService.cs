@@ -1,13 +1,17 @@
-﻿using Api.Dtos;
+﻿using Api.Dtos.Common;
+using Api.Dtos.Tasks;
 
-namespace Api.Application.Interfaces
+namespace Api.Application.Interfaces;
+
+public interface ITaskService
 {
-    public interface ITaskService
-    {
-        Task<List<TaskResponse>> GetMyTasks(int userId);
-        Task<TaskResponse> Create(int userId, CreateTaskRequest request);
-        Task<TaskResponse> GetById(int userId, int id);
-        Task Update(int userId, int id, UpdateTaskRequest request);
-        Task Delete(int userId, int id);
-    }
+    Task<PagedResultDto<TaskListItemDto>> SearchAsync(TaskSearchDto request, CancellationToken cancellationToken = default);
+
+    Task<TaskDetailsDto> GetByIdAsync(int id, CancellationToken cancellationToken = default);
+
+    Task<TaskDetailsDto> CreateAsync(CreateTaskDto request, CancellationToken cancellationToken = default);
+
+    Task<TaskDetailsDto> UpdateAsync(int id, UpdateTaskDto request, CancellationToken cancellationToken = default);
+
+    Task DeleteAsync(int id, CancellationToken cancellationToken = default);
 }

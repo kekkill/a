@@ -1,33 +1,27 @@
-﻿using InnovateTaskManagerApp.Application.Interfaces;
+﻿using Client.Application.Interfaces;
+using Client.UI.Views;
 using Prism.Ioc;
-using WpfApplication = global::System.Windows.Application;
-using WpfWindow = global::System.Windows.Window;
 
-namespace InnovateTaskManagerApp.Application.Services
+namespace Client.Application.Services;
+
+public sealed class WindowService : IWindowService
 {
-    public class WindowService : IWindowService
+    private readonly IContainerProvider _containerProvider;
+
+    public WindowService(IContainerProvider containerProvider)
     {
-        private readonly IContainerProvider _container;
+        _containerProvider = containerProvider;
+    }
 
-        public WindowService(IContainerProvider container)
-        {
-            _container = container;
-        }
+    public void OpenLoginWindow()
+    {
+        var window = _containerProvider.Resolve<LoginWindow>();
+        window.Show();
+    }
 
-        public TWindow Show<TWindow>() where TWindow : WpfWindow
-        {
-            TWindow window = _container.Resolve<TWindow>();
-            window.Show();
-            return window;
-        }
-
-        public void Close<TWindow>() where TWindow : WpfWindow
-        {
-            WpfWindow? window = WpfApplication.Current?.Windows
-                .OfType<WpfWindow>()
-                .FirstOrDefault(x => x is TWindow);
-
-            window?.Close();
-        }
+    public void OpenMainWindow()
+    {
+        var window = _containerProvider.Resolve<MainWindow>();
+        window.Show();
     }
 }

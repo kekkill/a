@@ -4,5 +4,5 @@ namespace Api.Application.Security;
 
 public interface IJwtTokenService
 {
-    string CreateToken(User user);
+    JwtTokenResult CreateToken(UserAccount user);
 }

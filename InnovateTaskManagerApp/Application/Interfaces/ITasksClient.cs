@@ -1,12 +1,21 @@
-﻿using InnovateTaskManagerApp.Application.Models;
+﻿using Client.Application.Models;
 
-namespace InnovateTaskManagerApp.Application.Interfaces
+namespace Client.Application.Interfaces;
+
+public interface ITasksClient
 {
-    public interface ITasksClient
-    {
-        Task<List<TaskResponse>> GetMyTasks();
-        Task<TaskResponse> Create(CreateTaskRequest request);
-        Task Update(int id, UpdateTaskRequest request);
-        Task Delete(int id);
-    }
+    Task<PagedResultModel<TaskListItemModel>> SearchAsync(
+        TaskSearchModel request,
+        CancellationToken cancellationToken = default);
+
+    Task<TaskDetailsModel> CreateAsync(
+        SaveTaskModel request,
+        CancellationToken cancellationToken = default);
+
+    Task<TaskDetailsModel> UpdateAsync(
+        int id,
+        SaveTaskModel request,
+        CancellationToken cancellationToken = default);
+
+    Task DeleteAsync(int id, CancellationToken cancellationToken = default);
 }

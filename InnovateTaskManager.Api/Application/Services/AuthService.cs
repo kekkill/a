@@ -1,74 +1,49 @@
 ﻿using Api.Application.Interfaces;
 using Api.Application.Security;
-using Api.Domain.Entities;
-using Api.Domain.Enums;
-using Api.Domain.Exceptions;
-using Api.Dtos;
+using Api.Dtos.Auth;
 
 namespace Api.Application.Services;
 
-public class AuthService : IAuthService
+public sealed class AuthService : IAuthService
 {
-    private readonly IUserRepository _users;
-    private readonly IPasswordService _passwords;
-    private readonly IJwtTokenService _jwt;
+    private readonly IUserRepository _userRepository;
+    private readonly IPasswordService _passwordService;
+    private readonly IJwtTokenService _jwtTokenService;
+    private readonly ILogger<AuthService> _logger;
 
     public AuthService(
-        IUserRepository users,
-        IPasswordService passwords,
-        IJwtTokenService jwt)
+        IUserRepository userRepository,
+        IPasswordService passwordService,
+        IJwtTokenService jwtTokenService,
+        ILogger<AuthService> logger)
     {
-        _users = users;
-        _passwords = passwords;
-        _jwt = jwt;
+        _userRepository = userRepository;
+        _passwordService = passwordService;
+        _jwtTokenService = jwtTokenService;
+        _logger = logger;
     }
 
-    public async Task Register(RegisterRequest request)
+    public async Task<LoginResponseDto> LoginAsync(LoginRequestDto request, CancellationToken cancellationToken = default)
     {
-        string userName = request.UserName?.Trim() ?? string.Empty;
-        string password = request.Password?.Trim() ?? string.Empty;
+        var normalizedEmail = request.Email.Trim().ToLowerInvariant();
 
-        if (string.IsNullOrWhiteSpace(userName))
-            throw new ValidationException("UserName is required.");
-
-        if (string.IsNullOrWhiteSpace(password))
-            throw new ValidationException("Password is required.");
-
-        bool exists = await _users.UserNameExists(userName);
-        if (exists)
-            throw new ValidationException("UserName already exists.");
-
-        User user = new()
+        var user = await _userRepository.GetByEmailAsync(normalizedEmail, cancellationToken);
+        if (user is null || !user.IsActive || !_passwordService.VerifyPassword(request.Password, user.PasswordHash))
         {
-            UserName = userName,
-            PasswordHash = _passwords.Hash(password),
-            Role = UserRoles.Worker
+            _logger.LogWarning("Failed login attempt for email {Email}", normalizedEmail);
+            throw new UnauthorizedAccessException("Invalid email or password.");
+        }
+
+        var token = _jwtTokenService.CreateToken(user);
+
+        _logger.LogInformation("User {Email} logged in successfully", normalizedEmail);
+
+        return new LoginResponseDto
+        {
+            AccessToken = token.AccessToken,
+            ExpiresAtUtc = token.ExpiresAtUtc,
+            Email = user.Email,
+            Role = user.Role.ToString()
         };
-
-        await _users.Add(user);
-        await _users.SaveChanges();
-    }
-
-    public async Task<AuthResponse> Login(LoginRequest request)
-    {
-        string userName = request.UserName?.Trim() ?? string.Empty;
-        string password = request.Password ?? string.Empty;
-
-        if (string.IsNullOrWhiteSpace(userName))
-            throw new ValidationException("UserName is required.");
-
-        if (string.IsNullOrWhiteSpace(password))
-            throw new ValidationException("Password is required.");
-
-        User? user = await _users.GetByUserName(userName);
-        if (user is null)
-            throw new UnauthorizedAccessException();
-
-        bool ok = _passwords.Verify(user, password);
-        if (!ok)
-            throw new UnauthorizedAccessException();
-
-        string token = _jwt.CreateToken(user);
-        return new AuthResponse(token);
     }
 }

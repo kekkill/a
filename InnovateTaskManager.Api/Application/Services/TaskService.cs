@@ -1,252 +1,223 @@
 ﻿using Api.Application.Interfaces;
 using Api.Domain.Entities;
-using Api.Domain.Enums;
 using Api.Domain.Exceptions;
-using Api.Dtos;
+using Api.Dtos.Common;
+using Api.Dtos.Tasks;
 
 namespace Api.Application.Services;
 
-public class TaskService : ITaskService
+public sealed class TaskService : ITaskService
 {
-    private readonly ITaskRepository _tasks;
-    private readonly IProcessRepository _processes;
-    private readonly IPriorityRepository _priorities;
-    private readonly IUserRepository _users;
+    private readonly ITaskRepository _taskRepository;
+    private readonly IEmployeeRepository _employeeRepository;
+    private readonly ILogger<TaskService> _logger;
 
     public TaskService(
-        ITaskRepository tasks,
-        IProcessRepository processes,
-        IPriorityRepository priorities,
-        IUserRepository users)
+        ITaskRepository taskRepository,
+        IEmployeeRepository employeeRepository,
+        ILogger<TaskService> logger)
     {
-        _tasks = tasks;
-        _processes = processes;
-        _priorities = priorities;
-        _users = users;
+        _taskRepository = taskRepository;
+        _employeeRepository = employeeRepository;
+        _logger = logger;
     }
 
-    public async Task<List<TaskResponse>> GetMyTasks(int userId)
+    public async Task<PagedResultDto<TaskListItemDto>> SearchAsync(
+        TaskSearchDto request,
+        CancellationToken cancellationToken = default)
     {
-        User currentUser = await GetCurrentUser(userId);
+        NormalizeSearch(request);
 
-        List<TaskItem> tasks = CanManageAllTasks(currentUser.Role)
-            ? await _tasks.GetAllWithDetails()
-            : await _tasks.GetAssignedToUserWithDetails(userId);
+        var (items, totalCount) = await _taskRepository.SearchAsync(request, cancellationToken);
 
-        return tasks.Select(MapToResponse).ToList();
-    }
-
-    public async Task<TaskResponse> Create(int userId, CreateTaskRequest request)
-    {
-        User currentUser = await GetCurrentUser(userId);
-
-        string title = NormalizeRequiredTitle(request.Title);
-        string? description = NormalizeOptionalText(request.Description);
-        int assignedToUserId = request.AssignedToUserId ?? userId;
-
-        ValidateOptionalPositiveId(request.PriorityId, "PriorityId");
-        ValidateOptionalPositiveId(request.ProcessId, "ProcessId");
-
-        await EnsurePriorityExists(request.PriorityId);
-        await EnsureProcessExists(request.ProcessId);
-        await EnsureAssignedUserAllowed(currentUser, assignedToUserId);
-
-        TaskItem task = new()
+        return new PagedResultDto<TaskListItemDto>
         {
-            Title = title,
-            Description = description,
-            Status = TaskItemStatus.New,
-            PriorityId = request.PriorityId,
-            ProcessId = request.ProcessId,
-            AssignedToUserId = assignedToUserId,
-            CreatedByUserId = currentUser.Id,
-            DueDate = request.DueDate
+            Items = items.Select(MapListItem).ToArray(),
+            Page = request.Page,
+            PageSize = request.PageSize,
+            TotalCount = totalCount
+        };
+    }
+
+    public async Task<TaskDetailsDto> GetByIdAsync(int id, CancellationToken cancellationToken = default)
+    {
+        var task = await _taskRepository.GetByIdAsync(id, cancellationToken);
+        if (task is null)
+        {
+            throw new NotFoundException("Task was not found.");
+        }
+
+        return MapDetails(task);
+    }
+
+    public async Task<TaskDetailsDto> CreateAsync(
+        CreateTaskDto request,
+        CancellationToken cancellationToken = default)
+    {
+        ValidateTask(request.Title, request.DueDate);
+
+        var employee = await _employeeRepository.GetByIdAsync(request.EmployeeId, cancellationToken);
+        if (employee is null)
+        {
+            throw new NotFoundException("Employee for task was not found.");
+        }
+
+        var now = DateTime.UtcNow;
+
+        var task = new EmployeeTask
+        {
+            Title = request.Title.Trim(),
+            Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
+            DueDate = request.DueDate?.Date,
+            Status = request.Status,
+            Priority = request.Priority,
+            EmployeeId = request.EmployeeId,
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now
         };
 
-        await _tasks.Add(task);
-        await _tasks.SaveChanges();
+        await _taskRepository.AddAsync(task, cancellationToken);
+        await _taskRepository.SaveChangesAsync(cancellationToken);
 
-        TaskItem? createdTask = await _tasks.GetByIdWithDetails(task.Id);
-        if (createdTask is null)
-            throw new NotFoundException("Created task not found.");
+        _logger.LogInformation(
+            "Task {TaskTitle} with id {TaskId} was created for employee {EmployeeId}",
+            task.Title,
+            task.Id,
+            task.EmployeeId);
 
-        return MapToResponse(createdTask);
-    }
-
-    public async Task<TaskResponse> GetById(int userId, int id)
-    {
-        User currentUser = await GetCurrentUser(userId);
-
-        TaskItem? task = await _tasks.GetByIdWithDetails(id);
-        if (task is null)
-            throw new NotFoundException("Task not found.");
-
-        EnsureTaskVisible(currentUser, task);
-
-        return MapToResponse(task);
-    }
-
-    public async Task Update(int userId, int id, UpdateTaskRequest request)
-    {
-        User currentUser = await GetCurrentUser(userId);
-
-        TaskItem? task = await _tasks.GetByIdWithDetails(id);
-        if (task is null)
-            throw new NotFoundException("Task not found.");
-
-        EnsureTaskVisible(currentUser, task);
-
-        string title = NormalizeRequiredTitle(request.Title);
-        string? description = NormalizeOptionalText(request.Description);
-
-        ValidateOptionalPositiveId(request.PriorityId, "PriorityId");
-        ValidateOptionalPositiveId(request.ProcessId, "ProcessId");
-
-        await EnsurePriorityExists(request.PriorityId);
-        await EnsureProcessExists(request.ProcessId);
-
-        int assignedToUserId = request.AssignedToUserId ?? task.AssignedToUserId;
-        await EnsureAssignedUserAllowed(currentUser, assignedToUserId);
-
-        task.Title = title;
-        task.Description = description;
-        task.PriorityId = request.PriorityId;
-        task.ProcessId = request.ProcessId;
-        task.AssignedToUserId = assignedToUserId;
-        task.DueDate = request.DueDate;
-
-        if (!string.IsNullOrWhiteSpace(request.Status))
-        {
-            bool parsed = Enum.TryParse(request.Status, true, out TaskItemStatus parsedStatus);
-            if (!parsed)
-                throw new ValidationException("Invalid status.");
-
-            task.Status = parsedStatus;
-        }
-
-        if (task.Status == TaskItemStatus.Done)
-        {
-            task.CompletedAt ??= DateTime.UtcNow;
-        }
-        else
-        {
-            task.CompletedAt = null;
-        }
-
-        await _tasks.SaveChanges();
-    }
-
-    public async Task Delete(int userId, int id)
-    {
-        User currentUser = await GetCurrentUser(userId);
-
-        TaskItem? task = await _tasks.GetByIdWithDetails(id);
-        if (task is null)
-            throw new NotFoundException("Task not found.");
-
-        EnsureTaskVisible(currentUser, task);
-
-        _tasks.Remove(task);
-        await _tasks.SaveChanges();
-    }
-
-    private async Task<User> GetCurrentUser(int userId)
-    {
-        User? user = await _users.GetById(userId);
-        if (user is null)
-            throw new UnauthorizedAccessException();
-
-        return user;
-    }
-
-    private static bool CanManageAllTasks(string role)
-    {
-        return role == UserRoles.Admin || role == UserRoles.Manager;
-    }
-
-    private static void EnsureTaskVisible(User currentUser, TaskItem task)
-    {
-        if (CanManageAllTasks(currentUser.Role))
-            return;
-
-        if (task.AssignedToUserId == currentUser.Id)
-            return;
-
-        throw new ForbiddenException("You do not have access to this task.");
-    }
-
-    private async Task EnsureAssignedUserAllowed(User currentUser, int assignedToUserId)
-    {
-        if (currentUser.Role == UserRoles.Worker && assignedToUserId != currentUser.Id)
-            throw new ForbiddenException("Worker can assign tasks only to themselves.");
-
-        User? assignedUser = await _users.GetById(assignedToUserId);
-        if (assignedUser is null)
-            throw new ValidationException("Assigned user not found.");
-    }
-
-    private async Task EnsurePriorityExists(int? priorityId)
-    {
-        if (!priorityId.HasValue)
-            return;
-
-        bool exists = await _priorities.Exists(priorityId.Value);
-        if (!exists)
-            throw new ValidationException("Priority not found.");
-    }
-
-    private async Task EnsureProcessExists(int? processId)
-    {
-        if (!processId.HasValue)
-            return;
-
-        bool exists = await _processes.Exists(processId.Value);
-        if (!exists)
-            throw new ValidationException("Process not found.");
-    }
-
-    private static string NormalizeRequiredTitle(string? value)
-    {
-        string result = value?.Trim() ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(result))
-            throw new ValidationException("Title is required.");
-
-        return result;
-    }
-
-    private static string? NormalizeOptionalText(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            return null;
-
-        return value.Trim();
-    }
-
-    private static void ValidateOptionalPositiveId(int? value, string fieldName)
-    {
-        if (value.HasValue && value.Value <= 0)
-            throw new ValidationException($"{fieldName} must be greater than 0.");
-    }
-
-    private static TaskResponse MapToResponse(TaskItem task)
-    {
-        return new TaskResponse
+        return new TaskDetailsDto
         {
             Id = task.Id,
             Title = task.Title,
             Description = task.Description,
-            Status = task.Status.ToString(),
-            PriorityId = task.PriorityId,
-            PriorityName = task.Priority?.Name,
-            ProcessId = task.ProcessId,
-            ProcessName = task.Process?.Name,
-            AssignedToUserId = task.AssignedToUserId,
-            AssignedToUserName = task.AssignedToUser.UserName,
-            CreatedByUserId = task.CreatedByUserId,
-            CreatedByUserName = task.CreatedByUser.UserName,
-            CreatedAt = task.CreatedAt,
             DueDate = task.DueDate,
-            CompletedAt = task.CompletedAt
+            Status = task.Status,
+            Priority = task.Priority,
+            EmployeeId = employee.Id,
+            EmployeeName = employee.Name,
+            CreatedAtUtc = task.CreatedAtUtc,
+            UpdatedAtUtc = task.UpdatedAtUtc
+        };
+    }
+
+    public async Task<TaskDetailsDto> UpdateAsync(
+        int id,
+        UpdateTaskDto request,
+        CancellationToken cancellationToken = default)
+    {
+        ValidateTask(request.Title, request.DueDate);
+
+        var task = await _taskRepository.GetTrackedByIdAsync(id, cancellationToken);
+        if (task is null)
+        {
+            throw new NotFoundException("Task was not found.");
+        }
+
+        var employee = await _employeeRepository.GetByIdAsync(request.EmployeeId, cancellationToken);
+        if (employee is null)
+        {
+            throw new NotFoundException("Employee for task was not found.");
+        }
+
+        task.Title = request.Title.Trim();
+        task.Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
+        task.DueDate = request.DueDate?.Date;
+        task.Status = request.Status;
+        task.Priority = request.Priority;
+        task.EmployeeId = request.EmployeeId;
+        task.UpdatedAtUtc = DateTime.UtcNow;
+
+        await _taskRepository.SaveChangesAsync(cancellationToken);
+
+        _logger.LogInformation("Task with id {TaskId} was updated", task.Id);
+
+        var updatedTask = await _taskRepository.GetByIdAsync(id, cancellationToken)
+            ?? throw new NotFoundException("Task was not found.");
+
+        return MapDetails(updatedTask);
+    }
+
+    public async Task DeleteAsync(int id, CancellationToken cancellationToken = default)
+    {
+        var task = await _taskRepository.GetTrackedByIdAsync(id, cancellationToken);
+        if (task is null)
+        {
+            throw new NotFoundException("Task was not found.");
+        }
+
+        _taskRepository.Remove(task);
+        await _taskRepository.SaveChangesAsync(cancellationToken);
+
+        _logger.LogInformation("Task with id {TaskId} was deleted", id);
+    }
+
+    private static void NormalizeSearch(TaskSearchDto request)
+    {
+        if (request.Page <= 0)
+        {
+            request.Page = 1;
+        }
+
+        if (request.PageSize <= 0)
+        {
+            request.PageSize = 10;
+        }
+
+        if (request.PageSize > 100)
+        {
+            request.PageSize = 100;
+        }
+    }
+
+    private static void ValidateTask(string title, DateTime? dueDate)
+    {
+        var errors = new List<string>();
+
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            errors.Add("Task title is required.");
+        }
+
+        if (dueDate.HasValue && dueDate.Value.Date < new DateTime(2000, 1, 1))
+        {
+            errors.Add("Task due date is invalid.");
+        }
+
+        if (errors.Count > 0)
+        {
+            throw new ValidationException("Task validation failed.", errors);
+        }
+    }
+
+    private static TaskListItemDto MapListItem(EmployeeTask task)
+    {
+        return new TaskListItemDto
+        {
+            Id = task.Id,
+            Title = task.Title,
+            Description = task.Description,
+            DueDate = task.DueDate,
+            Status = task.Status,
+            Priority = task.Priority,
+            EmployeeId = task.EmployeeId,
+            EmployeeName = task.Employee?.Name ?? string.Empty
+        };
+    }
+
+    private static TaskDetailsDto MapDetails(EmployeeTask task)
+    {
+        return new TaskDetailsDto
+        {
+            Id = task.Id,
+            Title = task.Title,
+            Description = task.Description,
+            DueDate = task.DueDate,
+            Status = task.Status,
+            Priority = task.Priority,
+            EmployeeId = task.EmployeeId,
+            EmployeeName = task.Employee?.Name ?? string.Empty,
+            CreatedAtUtc = task.CreatedAtUtc,
+            UpdatedAtUtc = task.UpdatedAtUtc
         };
     }
 }

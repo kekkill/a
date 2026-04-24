@@ -1,10 +1,8 @@
-﻿using System.Windows;
+﻿namespace Client.Application.Interfaces;
 
-namespace InnovateTaskManagerApp.Application.Interfaces
+public interface IWindowService
 {
-    public interface IWindowService
-    {
-        TWindow Show<TWindow>() where TWindow : Window;
-        void Close<TWindow>() where TWindow : Window;
-    }
+    void OpenLoginWindow();
+
+    void OpenMainWindow();
 }

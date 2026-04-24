@@ -1,459 +1,362 @@
 ﻿using System.Collections.ObjectModel;
-using Client.Resources;
-using InnovateTaskManagerApp.Application.Commands;
-using InnovateTaskManagerApp.Application.Interfaces;
-using InnovateTaskManagerApp.Application.Models;
-using InnovateTaskManagerApp.Application.Session;
+using Client.Application.Interfaces;
+using Client.Application.Models;
+using Prism.Commands;
 using Prism.Mvvm;
 
-namespace InnovateTaskManagerApp.UI.ViewModels
+namespace Client.UI.ViewModels;
+
+public sealed class TasksViewModel : BindableBase
 {
-    public class TasksViewModel : BindableBase
+    private readonly ITasksClient _tasksClient;
+    private readonly IEmployeesClient _employeesClient;
+    private readonly IMessageBoxService _messageBoxService;
+
+    private TaskListItemModel? _selectedTask;
+    private string _searchText = string.Empty;
+    private EmployeeLookupModel? _selectedSearchEmployee;
+    private string _selectedSearchStatus = "All";
+    private string _selectedSearchPriority = "All";
+
+    private string _editTitle = string.Empty;
+    private string _editDescription = string.Empty;
+    private DateTime? _editDueDate = DateTime.Today;
+    private TaskItemStatus _editStatus = TaskItemStatus.Pending;
+    private TaskItemPriority _editPriority = TaskItemPriority.Medium;
+    private EmployeeLookupModel? _editEmployee;
+    private bool _isBusy;
+
+    public TasksViewModel(
+        ITasksClient tasksClient,
+        IEmployeesClient employeesClient,
+        IMessageBoxService messageBoxService)
     {
-        private readonly ITasksClient _tasksClient;
-        private readonly ITaskReferenceDataService _taskReferenceDataService;
-        private readonly ITaskListService _taskListService;
-        private readonly ITaskAssignmentPolicy _taskAssignmentPolicy;
-        private readonly AuthSession _session;
+        _tasksClient = tasksClient;
+        _employeesClient = employeesClient;
+        _messageBoxService = messageBoxService;
 
-        private TaskResponse? _selectedTask;
+        SearchCommand = new DelegateCommand(async () => await SearchAsync());
+        NewCommand = new DelegateCommand(ClearEditor);
+        SaveCommand = new DelegateCommand(async () => await SaveAsync());
+        DeleteCommand = new DelegateCommand(async () => await DeleteAsync());
 
-        private string _newTitle = string.Empty;
-        private string _newDescription = string.Empty;
-        private int? _newPriorityId;
-        private int? _newProcessId;
-        private int? _newAssignedToUserId;
-        private DateTime? _newDueDate;
-
-        private string _editTitle = string.Empty;
-        private string _editDescription = string.Empty;
-        private string _editStatus = ComfortLocalization.Get("Common_StatusNew");
-        private int? _editPriorityId;
-        private int? _editProcessId;
-        private int? _editAssignedToUserId;
-        private DateTime? _editDueDate;
-
-        private string _statusText = ComfortLocalization.Get("Tasks_Status_Ready");
-        private bool _isBusy;
-
-        public TasksViewModel(
-            ITasksClient tasksClient,
-            ITaskReferenceDataService taskReferenceDataService,
-            ITaskListService taskListService,
-            ITaskAssignmentPolicy taskAssignmentPolicy,
-            AuthSession session)
+        SearchStatusOptions = new[]
         {
-            _tasksClient = tasksClient;
-            _taskReferenceDataService = taskReferenceDataService;
-            _taskListService = taskListService;
-            _taskAssignmentPolicy = taskAssignmentPolicy;
-            _session = session;
+            "All",
+            "Pending",
+            "InProgress",
+            "Completed"
+        };
 
-            Tasks = new ObservableCollection<TaskResponse>();
-            AvailablePriorities = new ObservableCollection<PriorityResponse>();
-            AvailableProcesses = new ObservableCollection<ProcessResponse>();
-            AvailableWorkers = new ObservableCollection<UserLookupResponse>();
-            AvailableStatuses = new ObservableCollection<string>
+        SearchPriorityOptions = new[]
+        {
+            "All",
+            "Low",
+            "Medium",
+            "High"
+        };
+
+        StatusOptions = Enum.GetValues<TaskItemStatus>().ToArray();
+        PriorityOptions = Enum.GetValues<TaskItemPriority>().ToArray();
+    }
+
+    public ObservableCollection<TaskListItemModel> Tasks { get; } = new();
+
+    public ObservableCollection<EmployeeLookupModel> EmployeeOptions { get; } = new();
+
+    public ObservableCollection<EmployeeLookupModel> SearchEmployeeOptions { get; } = new();
+
+    public IReadOnlyCollection<string> SearchStatusOptions { get; }
+
+    public IReadOnlyCollection<string> SearchPriorityOptions { get; }
+
+    public IReadOnlyCollection<TaskItemStatus> StatusOptions { get; }
+
+    public IReadOnlyCollection<TaskItemPriority> PriorityOptions { get; }
+
+    public DelegateCommand SearchCommand { get; }
+
+    public DelegateCommand NewCommand { get; }
+
+    public DelegateCommand SaveCommand { get; }
+
+    public DelegateCommand DeleteCommand { get; }
+
+    public bool IsBusy
+    {
+        get => _isBusy;
+        set => SetProperty(ref _isBusy, value);
+    }
+
+    public string SearchText
+    {
+        get => _searchText;
+        set => SetProperty(ref _searchText, value);
+    }
+
+    public EmployeeLookupModel? SelectedSearchEmployee
+    {
+        get => _selectedSearchEmployee;
+        set => SetProperty(ref _selectedSearchEmployee, value);
+    }
+
+    public string SelectedSearchStatus
+    {
+        get => _selectedSearchStatus;
+        set => SetProperty(ref _selectedSearchStatus, value);
+    }
+
+    public string SelectedSearchPriority
+    {
+        get => _selectedSearchPriority;
+        set => SetProperty(ref _selectedSearchPriority, value);
+    }
+
+    public TaskListItemModel? SelectedTask
+    {
+        get => _selectedTask;
+        set
+        {
+            if (SetProperty(ref _selectedTask, value) && value is not null)
             {
-                ComfortLocalization.Get("Common_StatusNew"),
-                ComfortLocalization.Get("Common_StatusInProgress"),
-                ComfortLocalization.Get("Common_StatusDone")
+                EditTitle = value.Title;
+                EditDescription = value.Description ?? string.Empty;
+                EditDueDate = value.DueDate;
+                EditStatus = value.Status;
+                EditPriority = value.Priority;
+                EditEmployee = EmployeeOptions.FirstOrDefault(x => x.Id == value.EmployeeId);
+            }
+        }
+    }
+
+    public string EditTitle
+    {
+        get => _editTitle;
+        set => SetProperty(ref _editTitle, value);
+    }
+
+    public string EditDescription
+    {
+        get => _editDescription;
+        set => SetProperty(ref _editDescription, value);
+    }
+
+    public DateTime? EditDueDate
+    {
+        get => _editDueDate;
+        set => SetProperty(ref _editDueDate, value);
+    }
+
+    public TaskItemStatus EditStatus
+    {
+        get => _editStatus;
+        set => SetProperty(ref _editStatus, value);
+    }
+
+    public TaskItemPriority EditPriority
+    {
+        get => _editPriority;
+        set => SetProperty(ref _editPriority, value);
+    }
+
+    public EmployeeLookupModel? EditEmployee
+    {
+        get => _editEmployee;
+        set => SetProperty(ref _editEmployee, value);
+    }
+
+    public async Task InitializeAsync()
+    {
+        await LoadEmployeesAsync();
+        await SearchAsync();
+    }
+
+    private async Task LoadEmployeesAsync()
+    {
+        var employees = await _employeesClient.GetLookupAsync();
+
+        EmployeeOptions.Clear();
+        foreach (var employee in employees)
+        {
+            EmployeeOptions.Add(employee);
+        }
+
+        SearchEmployeeOptions.Clear();
+        SearchEmployeeOptions.Add(new EmployeeLookupModel
+        {
+            Id = 0,
+            Name = "All employees"
+        });
+
+        foreach (var employee in employees)
+        {
+            SearchEmployeeOptions.Add(employee);
+        }
+
+        SelectedSearchEmployee ??= SearchEmployeeOptions.FirstOrDefault();
+        EditEmployee ??= EmployeeOptions.FirstOrDefault();
+    }
+
+    private async Task SearchAsync()
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        try
+        {
+            IsBusy = true;
+
+            var result = await _tasksClient.SearchAsync(new TaskSearchModel
+            {
+                Search = SearchText,
+                EmployeeId = SelectedSearchEmployee is { Id: > 0 } ? SelectedSearchEmployee.Id : null,
+                Status = ParseStatus(SelectedSearchStatus),
+                Priority = ParsePriority(SelectedSearchPriority),
+                Page = 1,
+                PageSize = 100
+            });
+
+            Tasks.Clear();
+            foreach (var item in result.Items)
+            {
+                Tasks.Add(item);
+            }
+        }
+        catch (Exception ex)
+        {
+            _messageBoxService.ShowError(ex.Message, "Tasks");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(EditTitle))
+        {
+            _messageBoxService.ShowError("Task title is required.", "Tasks");
+            return;
+        }
+
+        if (EditEmployee is null)
+        {
+            _messageBoxService.ShowError("Select an employee for the task.", "Tasks");
+            return;
+        }
+
+        try
+        {
+            IsBusy = true;
+
+            var request = new SaveTaskModel
+            {
+                Title = EditTitle.Trim(),
+                Description = string.IsNullOrWhiteSpace(EditDescription) ? null : EditDescription.Trim(),
+                DueDate = EditDueDate?.Date,
+                Status = EditStatus,
+                Priority = EditPriority,
+                EmployeeId = EditEmployee.Id
             };
 
-            RefreshCommand = new AsyncDelegateCommand(ExecuteRefreshAsync, CanExecuteCommands);
-            CreateCommand = new AsyncDelegateCommand(ExecuteCreateAsync, CanExecuteCommands);
-            UpdateCommand = new AsyncDelegateCommand(ExecuteUpdateAsync, CanExecuteCommands);
-            DeleteCommand = new AsyncDelegateCommand(ExecuteDeleteAsync, CanExecuteCommands);
-            ClearSelectionCommand = new AsyncDelegateCommand(ExecuteClearSelectionAsync, CanExecuteCommands);
-        }
-
-        public ObservableCollection<TaskResponse> Tasks { get; }
-        public ObservableCollection<PriorityResponse> AvailablePriorities { get; }
-        public ObservableCollection<ProcessResponse> AvailableProcesses { get; }
-        public ObservableCollection<UserLookupResponse> AvailableWorkers { get; }
-        public ObservableCollection<string> AvailableStatuses { get; }
-
-        public TaskResponse? SelectedTask
-        {
-            get => _selectedTask;
-            set
+            if (SelectedTask is null)
             {
-                bool changed = SetProperty(ref _selectedTask, value);
-                if (changed)
-                {
-                    FillEditFieldsFromSelectedTask();
-                    RaiseViewStateProperties();
-                }
+                await _tasksClient.CreateAsync(request);
             }
-        }
-
-        public string NewTitle
-        {
-            get => _newTitle;
-            set => SetProperty(ref _newTitle, value);
-        }
-
-        public string NewDescription
-        {
-            get => _newDescription;
-            set => SetProperty(ref _newDescription, value);
-        }
-
-        public int? NewPriorityId
-        {
-            get => _newPriorityId;
-            set => SetProperty(ref _newPriorityId, value);
-        }
-
-        public int? NewProcessId
-        {
-            get => _newProcessId;
-            set => SetProperty(ref _newProcessId, value);
-        }
-
-        public int? NewAssignedToUserId
-        {
-            get => _newAssignedToUserId;
-            set => SetProperty(ref _newAssignedToUserId, value);
-        }
-
-        public DateTime? NewDueDate
-        {
-            get => _newDueDate;
-            set => SetProperty(ref _newDueDate, value);
-        }
-
-        public string EditTitle
-        {
-            get => _editTitle;
-            set => SetProperty(ref _editTitle, value);
-        }
-
-        public string EditDescription
-        {
-            get => _editDescription;
-            set => SetProperty(ref _editDescription, value);
-        }
-
-        public string EditStatus
-        {
-            get => _editStatus;
-            set => SetProperty(ref _editStatus, value);
-        }
-
-        public int? EditPriorityId
-        {
-            get => _editPriorityId;
-            set => SetProperty(ref _editPriorityId, value);
-        }
-
-        public int? EditProcessId
-        {
-            get => _editProcessId;
-            set => SetProperty(ref _editProcessId, value);
-        }
-
-        public int? EditAssignedToUserId
-        {
-            get => _editAssignedToUserId;
-            set => SetProperty(ref _editAssignedToUserId, value);
-        }
-
-        public DateTime? EditDueDate
-        {
-            get => _editDueDate;
-            set => SetProperty(ref _editDueDate, value);
-        }
-
-        public string StatusText
-        {
-            get => _statusText;
-            set => SetProperty(ref _statusText, value);
-        }
-
-        public bool IsBusy
-        {
-            get => _isBusy;
-            private set
+            else
             {
-                if (SetProperty(ref _isBusy, value))
-                {
-                    RaiseCommands();
-                }
-            }
-        }
-
-        public string CurrentRoleText => _session.CurrentRole ?? ComfortLocalization.Get("Common_Unknown");
-
-        public bool IsWorker => !_taskAssignmentPolicy.CanChooseWorker();
-
-        public bool HasSelectedTask => SelectedTask != null;
-
-        public bool CanChooseWorker => _taskAssignmentPolicy.CanChooseWorker();
-
-        public AsyncDelegateCommand RefreshCommand { get; }
-        public AsyncDelegateCommand CreateCommand { get; }
-        public AsyncDelegateCommand UpdateCommand { get; }
-        public AsyncDelegateCommand DeleteCommand { get; }
-        public AsyncDelegateCommand ClearSelectionCommand { get; }
-
-        private bool CanExecuteCommands()
-        {
-            return !IsBusy;
-        }
-
-        private async Task ExecuteRefreshAsync()
-        {
-            try
-            {
-                IsBusy = true;
-                StatusText = ComfortLocalization.Get("Tasks_Status_Loading");
-
-                await LoadReferenceDataAsync();
-                await LoadTasksAsync();
-
-                StatusText = string.Format(
-                    ComfortLocalization.Get("Tasks_Status_Loaded"),
-                    Tasks.Count);
-            }
-            catch (Exception ex)
-            {
-                StatusText = $"{ComfortLocalization.Get("Common_LoadFailed")} {ex.Message}";
-            }
-            finally
-            {
-                IsBusy = false;
-            }
-        }
-
-        private async Task ExecuteCreateAsync()
-        {
-            try
-            {
-                if (string.IsNullOrWhiteSpace(NewTitle))
-                {
-                    StatusText = ComfortLocalization.Get("Tasks_Status_TitleRequired");
-                    return;
-                }
-
-                IsBusy = true;
-
-                CreateTaskRequest request = new()
-                {
-                    Title = NewTitle.Trim(),
-                    Description = NormalizeOptionalText(NewDescription),
-                    PriorityId = NewPriorityId,
-                    ProcessId = NewProcessId,
-                    AssignedToUserId = _taskAssignmentPolicy.ResolveAssignedUserIdForCreate(NewAssignedToUserId),
-                    DueDate = NewDueDate
-                };
-
-                TaskResponse created = await _tasksClient.Create(request);
-
-                ResetCreateFields();
-                await LoadTasksAsync(created.Id);
-
-                StatusText = $"{ComfortLocalization.Get("Tasks_Status_Created")}{Environment.NewLine}Id = {created.Id}";
-            }
-            catch (Exception ex)
-            {
-                StatusText = $"{ComfortLocalization.Get("Common_CreateFailed")} {ex.Message}";
-            }
-            finally
-            {
-                IsBusy = false;
-            }
-        }
-
-        private async Task ExecuteUpdateAsync()
-        {
-            try
-            {
-                if (SelectedTask == null)
-                {
-                    StatusText = ComfortLocalization.Get("Tasks_Status_SelectFirst");
-                    return;
-                }
-
-                if (string.IsNullOrWhiteSpace(EditTitle))
-                {
-                    StatusText = ComfortLocalization.Get("Tasks_Status_EditTitleRequired");
-                    return;
-                }
-
-                if (string.IsNullOrWhiteSpace(EditStatus))
-                {
-                    StatusText = ComfortLocalization.Get("Tasks_Status_SelectStatus");
-                    return;
-                }
-
-                IsBusy = true;
-
-                int taskId = SelectedTask.Id;
-
-                UpdateTaskRequest request = new()
-                {
-                    Title = EditTitle.Trim(),
-                    Description = NormalizeOptionalText(EditDescription),
-                    Status = EditStatus,
-                    PriorityId = EditPriorityId,
-                    ProcessId = EditProcessId,
-                    AssignedToUserId = _taskAssignmentPolicy.ResolveAssignedUserIdForUpdate(SelectedTask, EditAssignedToUserId),
-                    DueDate = EditDueDate
-                };
-
-                await _tasksClient.Update(taskId, request);
-                await LoadTasksAsync(taskId);
-
-                StatusText = $"{ComfortLocalization.Get("Tasks_Status_Updated")}{Environment.NewLine}Id = {taskId}";
-            }
-            catch (Exception ex)
-            {
-                StatusText = $"{ComfortLocalization.Get("Common_UpdateFailed")} {ex.Message}";
-            }
-            finally
-            {
-                IsBusy = false;
-            }
-        }
-
-        private async Task ExecuteDeleteAsync()
-        {
-            try
-            {
-                if (SelectedTask == null)
-                {
-                    StatusText = ComfortLocalization.Get("Tasks_Status_SelectFirst");
-                    return;
-                }
-
-                IsBusy = true;
-
-                int id = SelectedTask.Id;
-                await _tasksClient.Delete(id);
-                await LoadTasksAsync();
-
-                StatusText = $"{ComfortLocalization.Get("Tasks_Status_Deleted")}{Environment.NewLine}Id = {id}";
-            }
-            catch (Exception ex)
-            {
-                StatusText = $"{ComfortLocalization.Get("Common_DeleteFailed")} {ex.Message}";
-            }
-            finally
-            {
-                IsBusy = false;
-            }
-        }
-
-        private Task ExecuteClearSelectionAsync()
-        {
-            SelectedTask = null;
-            StatusText = ComfortLocalization.Get("Common_SelectionCleared");
-            return Task.CompletedTask;
-        }
-
-        private async Task LoadReferenceDataAsync()
-        {
-            TaskReferenceData data = await _taskReferenceDataService.LoadAsync();
-
-            ReplaceCollection(AvailablePriorities, data.Priorities);
-            ReplaceCollection(AvailableProcesses, data.Processes);
-            ReplaceCollection(AvailableWorkers, data.Workers);
-
-            NewAssignedToUserId = data.DefaultAssignedUserId;
-
-            if (SelectedTask == null)
-            {
-                EditAssignedToUserId = data.DefaultAssignedUserId;
-            }
-        }
-
-        private async Task LoadTasksAsync(int? taskIdToReselect = null)
-        {
-            int? selectedTaskId = taskIdToReselect ?? SelectedTask?.Id;
-
-            TaskListLoadResult result = await _taskListService.LoadAsync(selectedTaskId);
-
-            ReplaceCollection(Tasks, result.Tasks);
-            SelectedTask = result.SelectedTask;
-        }
-
-        private void FillEditFieldsFromSelectedTask()
-        {
-            if (SelectedTask == null)
-            {
-                ResetEditFields();
-                return;
+                await _tasksClient.UpdateAsync(SelectedTask.Id, request);
             }
 
-            EditTitle = SelectedTask.Title;
-            EditDescription = SelectedTask.Description ?? string.Empty;
-            EditStatus = string.IsNullOrWhiteSpace(SelectedTask.Status)
-                ? ComfortLocalization.Get("Common_StatusNew")
-                : SelectedTask.Status;
-            EditPriorityId = SelectedTask.PriorityId;
-            EditProcessId = SelectedTask.ProcessId;
-            EditAssignedToUserId = SelectedTask.AssignedToUserId;
-            EditDueDate = SelectedTask.DueDate;
-        }
+            await SearchAsync();
+            ClearEditor();
 
-        private void ResetCreateFields()
+            _messageBoxService.ShowInfo("Task saved successfully.", "Tasks");
+        }
+        catch (Exception ex)
         {
-            NewTitle = string.Empty;
-            NewDescription = string.Empty;
-            NewPriorityId = null;
-            NewProcessId = null;
-            NewDueDate = null;
-            NewAssignedToUserId = _taskAssignmentPolicy.GetDefaultAssignedUserId();
+            _messageBoxService.ShowError(ex.Message, "Tasks");
         }
-
-        private void ResetEditFields()
+        finally
         {
-            EditTitle = string.Empty;
-            EditDescription = string.Empty;
-            EditStatus = ComfortLocalization.Get("Common_StatusNew");
-            EditPriorityId = null;
-            EditProcessId = null;
-            EditDueDate = null;
-            EditAssignedToUserId = _taskAssignmentPolicy.GetDefaultAssignedUserId();
+            IsBusy = false;
         }
+    }
 
-        private static string? NormalizeOptionalText(string? text)
+    private async Task DeleteAsync()
+    {
+        if (SelectedTask is null)
         {
-            if (string.IsNullOrWhiteSpace(text))
-            {
-                return null;
-            }
-
-            return text.Trim();
+            _messageBoxService.ShowError("Select a task first.", "Tasks");
+            return;
         }
 
-        private void RaiseCommands()
+        if (!_messageBoxService.Confirm(
+                $"Delete task '{SelectedTask.Title}'?",
+                "Tasks"))
         {
-            RefreshCommand.RaiseCanExecuteChanged();
-            CreateCommand.RaiseCanExecuteChanged();
-            UpdateCommand.RaiseCanExecuteChanged();
-            DeleteCommand.RaiseCanExecuteChanged();
-            ClearSelectionCommand.RaiseCanExecuteChanged();
-
-            RaiseViewStateProperties();
+            return;
         }
 
-        private void RaiseViewStateProperties()
+        try
         {
-            RaisePropertyChanged(nameof(CurrentRoleText));
-            RaisePropertyChanged(nameof(IsWorker));
-            RaisePropertyChanged(nameof(HasSelectedTask));
-            RaisePropertyChanged(nameof(CanChooseWorker));
-        }
+            IsBusy = true;
 
-        private static void ReplaceCollection<T>(ObservableCollection<T> collection, IEnumerable<T> items)
-        {
-            collection.Clear();
-            foreach (T item in items)
-            {
-                collection.Add(item);
-            }
+            await _tasksClient.DeleteAsync(SelectedTask.Id);
+
+            await SearchAsync();
+            ClearEditor();
+
+            _messageBoxService.ShowInfo("Task deleted successfully.", "Tasks");
         }
+        catch (Exception ex)
+        {
+            _messageBoxService.ShowError(ex.Message, "Tasks");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private void ClearEditor()
+    {
+        SelectedTask = null;
+        EditTitle = string.Empty;
+        EditDescription = string.Empty;
+        EditDueDate = DateTime.Today;
+        EditStatus = TaskItemStatus.Pending;
+        EditPriority = TaskItemPriority.Medium;
+        EditEmployee = EmployeeOptions.FirstOrDefault();
+    }
+
+    private static TaskItemStatus? ParseStatus(string? value)
+    {
+        return value switch
+        {
+            "Pending" => TaskItemStatus.Pending,
+            "InProgress" => TaskItemStatus.InProgress,
+            "Completed" => TaskItemStatus.Completed,
+            _ => null
+        };
+    }
+
+    private static TaskItemPriority? ParsePriority(string? value)
+    {
+        return value switch
+        {
+            "Low" => TaskItemPriority.Low,
+            "Medium" => TaskItemPriority.Medium,
+            "High" => TaskItemPriority.High,
+            _ => null
+        };
     }
 }

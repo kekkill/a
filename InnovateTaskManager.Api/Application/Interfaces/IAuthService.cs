@@ -1,10 +1,8 @@
-﻿using Api.Dtos;
+﻿using Api.Dtos.Auth;
 
-namespace Api.Application.Interfaces
+namespace Api.Application.Interfaces;
+
+public interface IAuthService
 {
-    public interface IAuthService
-    {
-        Task Register(RegisterRequest request);
-        Task<AuthResponse> Login(LoginRequest request);
-    }
+    Task<LoginResponseDto> LoginAsync(LoginRequestDto request, CancellationToken cancellationToken = default);
 }

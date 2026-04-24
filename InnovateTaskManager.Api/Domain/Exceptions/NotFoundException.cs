@@ -1,10 +1,8 @@
-﻿namespace Api.Domain.Exceptions
+﻿namespace Api.Domain.Exceptions;
+
+public sealed class NotFoundException : Exception
 {
-    public class NotFoundException : Exception
+    public NotFoundException(string message) : base(message)
     {
-        public NotFoundException(string message)
-            : base(message)
-        {
-        }
     }
 }

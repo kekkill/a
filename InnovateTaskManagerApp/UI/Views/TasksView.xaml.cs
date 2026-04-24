@@ -1,12 +1,11 @@
 ﻿using System.Windows.Controls;
 
-namespace InnovateTaskManagerApp.UI.Views
+namespace Client.UI.Views;
+
+public partial class TasksView : UserControl
 {
-    public partial class TasksView : UserControl
+    public TasksView()
     {
-        public TasksView()
-        {
-            InitializeComponent();
-        }
+        InitializeComponent();
     }
 }

@@ -1,57 +1,29 @@
 ﻿using Api.Application.Interfaces;
-using Api.Dtos;
-using Microsoft.AspNetCore.Mvc;
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
+using Api.Dtos.Auth;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 
-namespace Api.Controllers
+namespace Api.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+public sealed class AuthController : ControllerBase
 {
-    [ApiController]
-    [Route("api/auth")]
-    public class AuthController : ControllerBase
+    private readonly IAuthService _authService;
+
+    public AuthController(IAuthService authService)
     {
-        private readonly IAuthService _authService;
+        _authService = authService;
+    }
 
-        public AuthController(IAuthService authService)
-        {
-            _authService = authService;
-        }
-
-        [HttpPost("register")]
-        public async Task<IActionResult> Register(RegisterRequest request)
-        {
-            await _authService.Register(request);
-            return Ok();
-        }
-
-        [HttpPost("login")]
-        public async Task<ActionResult<AuthResponse>> Login(LoginRequest request)
-        {
-            AuthResponse response = await _authService.Login(request);
-            return Ok(response);
-        }
-        [HttpGet("me")]
-        [Authorize]
-        public IActionResult Me()
-        {
-            string? sub = User.FindFirstValue(JwtRegisteredClaimNames.Sub);
-            string? userName = User.FindFirstValue("username");
-            string? role = User.FindFirstValue(ClaimTypes.Role);
-
-            MeResponse response = new MeResponse();
-            response.UserId = sub;
-            response.UserName = userName;
-            response.Role = role;
-
-            return Ok(response);
-        }
-
-        public class MeResponse
-        {
-            public string? UserId { get; set; }
-            public string? UserName { get; set; }
-            public string? Role { get; set; }
-        }
+    [AllowAnonymous]
+    [HttpPost("login")]
+    [ProducesResponseType(typeof(LoginResponseDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<LoginResponseDto>> Login(
+        [FromBody] LoginRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        var response = await _authService.LoginAsync(request, cancellationToken);
+        return Ok(response);
     }
 }

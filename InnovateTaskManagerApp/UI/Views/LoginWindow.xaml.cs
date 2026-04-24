@@ -1,30 +1,24 @@
 ﻿using System.Windows;
 using System.Windows.Controls;
-using LoginViewModel = InnovateTaskManagerApp.UI.ViewModels.LoginViewModel;
+using Client.UI.ViewModels;
 
-namespace InnovateTaskManagerApp.UI.Views
+namespace Client.UI.Views;
+
+public partial class LoginWindow : Window
 {
-    public partial class LoginWindow : Window
+    public LoginWindow(LoginWindowViewModel viewModel)
     {
-        private readonly LoginViewModel _viewModel;
+        InitializeComponent();
+        DataContext = viewModel;
 
-        public LoginWindow(LoginViewModel viewModel)
+        viewModel.RequestClose += () => Close();
+    }
+
+    private void PasswordBox_OnPasswordChanged(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is LoginWindowViewModel viewModel && sender is PasswordBox passwordBox)
         {
-            InitializeComponent();
-
-            _viewModel = viewModel;
-            DataContext = _viewModel;
-        }
-
-        private void PasswordBox_OnPasswordChanged(object sender, RoutedEventArgs e)
-        {
-            PasswordBox? box = sender as PasswordBox;
-            if (box == null)
-            {
-                return;
-            }
-
-            _viewModel.Password = box.Password;
+            viewModel.Password = passwordBox.Password;
         }
     }
 }

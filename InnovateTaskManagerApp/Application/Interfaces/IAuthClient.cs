@@ -1,12 +1,6 @@
-﻿using InnovateTaskManagerApp.Application.Models;
+﻿namespace Client.Application.Interfaces;
 
-namespace InnovateTaskManagerApp.Application.Interfaces
+public interface IAuthClient
 {
-    public interface IAuthClient
-    {
-        Task Register(RegisterRequest request);
-        Task<AuthResponse> Login(LoginRequest request);
-        Task<MeResponse> GetMe();
-        void Logout();
-    }
+    Task LoginAsync(string email, string password, CancellationToken cancellationToken = default);
 }

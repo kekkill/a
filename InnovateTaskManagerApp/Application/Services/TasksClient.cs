@@ -1,35 +1,58 @@
-﻿using System.Net.Http;
-using InnovateTaskManagerApp.Application.Interfaces;
-using InnovateTaskManagerApp.Application.Models;
-using InnovateTaskManagerApp.Application.Session;
+﻿using Client.Application.Interfaces;
+using Client.Application.Models;
+using System.Net.Http;
 
-namespace InnovateTaskManagerApp.Application.Services
+namespace Client.Application.Services;
+
+public sealed class TasksClient : BaseApiClient, ITasksClient
 {
-    public class TasksClient : ApiClientBase, ITasksClient
+    public TasksClient(HttpClient httpClient, ISessionService sessionService)
+        : base(httpClient, sessionService)
     {
-        public TasksClient(HttpClient httpClient, AuthSession session)
-            : base(httpClient, session)
-        {
-        }
+    }
 
-        public async Task<List<TaskResponse>> GetMyTasks()
+    public Task<PagedResultModel<TaskListItemModel>> SearchAsync(
+        TaskSearchModel request,
+        CancellationToken cancellationToken = default)
+    {
+        var query = BuildQueryString(new Dictionary<string, string?>
         {
-            return await GetAsync<List<TaskResponse>>("api/tasks");
-        }
+            ["search"] = request.Search,
+            ["employeeId"] = request.EmployeeId?.ToString(),
+            ["status"] = request.Status.HasValue ? ((int)request.Status.Value).ToString() : null,
+            ["priority"] = request.Priority.HasValue ? ((int)request.Priority.Value).ToString() : null,
+            ["page"] = request.Page.ToString(),
+            ["pageSize"] = request.PageSize.ToString()
+        });
 
-        public async Task<TaskResponse> Create(CreateTaskRequest request)
-        {
-            return await PostAsync<CreateTaskRequest, TaskResponse>("api/tasks", request);
-        }
+        return GetAsync<PagedResultModel<TaskListItemModel>>(
+            $"api/tasks?{query}",
+            cancellationToken);
+    }
 
-        public async Task Update(int id, UpdateTaskRequest request)
-        {
-            await PutAsync("api/tasks/" + id, request);
-        }
+    public Task<TaskDetailsModel> CreateAsync(
+        SaveTaskModel request,
+        CancellationToken cancellationToken = default)
+    {
+        return PostAsync<SaveTaskModel, TaskDetailsModel>(
+            "api/tasks",
+            request,
+            cancellationToken);
+    }
 
-        public async Task Delete(int id)
-        {
-            await DeleteAsync("api/tasks/" + id);
-        }
+    public Task<TaskDetailsModel> UpdateAsync(
+        int id,
+        SaveTaskModel request,
+        CancellationToken cancellationToken = default)
+    {
+        return PutAsync<SaveTaskModel, TaskDetailsModel>(
+            $"api/tasks/{id}",
+            request,
+            cancellationToken);
+    }
+
+    public Task DeleteAsync(int id, CancellationToken cancellationToken = default)
+    {
+        return DeleteAsync($"api/tasks/{id}", cancellationToken);
     }
 }

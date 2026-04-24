@@ -1,46 +1,51 @@
 ﻿using System.Security.Cryptography;
-using Api.Domain.Entities;
-using Microsoft.AspNetCore.Cryptography.KeyDerivation;
 
 namespace Api.Application.Security;
 
-public class PasswordService : IPasswordService
+public sealed class PasswordService : IPasswordService
 {
-    private const int Iterations = 100_000;
     private const int SaltSize = 16;
-    private const int KeySize = 32;
+    private const int HashSize = 32;
+    private const int Iterations = 100_000;
 
-    public string Hash(string password)
+    public string HashPassword(string password)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(password);
+
         var salt = RandomNumberGenerator.GetBytes(SaltSize);
+        var hash = Rfc2898DeriveBytes.Pbkdf2(
+            password,
+            salt,
+            Iterations,
+            HashAlgorithmName.SHA256,
+            HashSize);
 
-        var key = KeyDerivation.Pbkdf2(
-            password: password,
-            salt: salt,
-            prf: KeyDerivationPrf.HMACSHA256,
-            iterationCount: Iterations,
-            numBytesRequested: KeySize);
-
-        return $"{Iterations}.{Convert.ToBase64String(salt)}.{Convert.ToBase64String(key)}";
+        return $"{Iterations}.{Convert.ToBase64String(salt)}.{Convert.ToBase64String(hash)}";
     }
 
-    public bool Verify(User user, string password)
+    public bool VerifyPassword(string password, string passwordHash)
     {
-        var parts = user.PasswordHash.Split('.');
-        if (parts.Length != 3) return false;
+        if (string.IsNullOrWhiteSpace(password) || string.IsNullOrWhiteSpace(passwordHash))
+        {
+            return false;
+        }
 
-        if (!int.TryParse(parts[0], out var iterations)) return false;
+        var parts = passwordHash.Split('.', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length != 3 || !int.TryParse(parts[0], out var iterations))
+        {
+            return false;
+        }
 
         var salt = Convert.FromBase64String(parts[1]);
-        var expectedKey = Convert.FromBase64String(parts[2]);
+        var storedHash = Convert.FromBase64String(parts[2]);
 
-        var actualKey = KeyDerivation.Pbkdf2(
-            password: password,
-            salt: salt,
-            prf: KeyDerivationPrf.HMACSHA256,
-            iterationCount: iterations,
-            numBytesRequested: expectedKey.Length);
+        var actualHash = Rfc2898DeriveBytes.Pbkdf2(
+            password,
+            salt,
+            iterations,
+            HashAlgorithmName.SHA256,
+            storedHash.Length);
 
-        return CryptographicOperations.FixedTimeEquals(actualKey, expectedKey);
+        return CryptographicOperations.FixedTimeEquals(storedHash, actualHash);
     }
 }

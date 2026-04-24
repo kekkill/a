@@ -1,10 +1,11 @@
-﻿namespace Api.Domain.Exceptions
+﻿namespace Api.Domain.Exceptions;
+
+public sealed class ValidationException : Exception
 {
-    public class ValidationException : Exception
+    public ValidationException(string message, IEnumerable<string>? details = null) : base(message)
     {
-        public ValidationException(string message)
-            : base(message)
-        {
-        }
+        Details = details?.ToArray() ?? Array.Empty<string>();
     }
+
+    public IReadOnlyCollection<string> Details { get; }
 }

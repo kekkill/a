@@ -1,52 +1,34 @@
 ﻿using Api.Application.Interfaces;
 using Api.Domain.Entities;
-using Api.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.Data.Repositories;
 
-public class UserRepository : IUserRepository
+public sealed class UserRepository : IUserRepository
 {
-    private readonly AppDbContext _db;
+    private readonly AppDbContext _dbContext;
 
-    public UserRepository(AppDbContext db)
+    public UserRepository(AppDbContext dbContext)
     {
-        _db = db;
+        _dbContext = dbContext;
     }
 
-    public async Task<bool> UserNameExists(string userName)
+    public Task<UserAccount?> GetByEmailAsync(string email, CancellationToken cancellationToken = default)
     {
-        string normalized = userName.Trim().ToLower();
-        return await _db.Users.AnyAsync(x => x.UserName.ToLower() == normalized);
-    }
+        var normalizedEmail = email.Trim().ToLowerInvariant();
 
-    public async Task<User?> GetByUserName(string userName)
-    {
-        string normalized = userName.Trim().ToLower();
-        return await _db.Users.SingleOrDefaultAsync(x => x.UserName.ToLower() == normalized);
-    }
-
-    public Task<User?> GetById(int id)
-    {
-        return _db.Users.SingleOrDefaultAsync(x => x.Id == id);
-    }
-
-    public Task<List<User>> GetWorkers()
-    {
-        return _db.Users
+        return _dbContext.UserAccounts
             .AsNoTracking()
-            .Where(x => x.Role == UserRoles.Worker)
-            .OrderBy(x => x.UserName)
-            .ToListAsync();
+            .FirstOrDefaultAsync(x => x.Email == normalizedEmail, cancellationToken);
     }
 
-    public async Task Add(User user)
+    public Task AddAsync(UserAccount user, CancellationToken cancellationToken = default)
     {
-        await _db.Users.AddAsync(user);
+        return _dbContext.UserAccounts.AddAsync(user, cancellationToken).AsTask();
     }
 
-    public Task SaveChanges()
+    public Task SaveChangesAsync(CancellationToken cancellationToken = default)
     {
-        return _db.SaveChangesAsync();
+        return _dbContext.SaveChangesAsync(cancellationToken);
     }
 }

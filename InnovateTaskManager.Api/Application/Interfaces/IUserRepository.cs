@@ -4,10 +4,9 @@ namespace Api.Application.Interfaces;
 
 public interface IUserRepository
 {
-    Task<bool> UserNameExists(string userName);
-    Task<User?> GetByUserName(string userName);
-    Task<User?> GetById(int id);
-    Task<List<User>> GetWorkers();
-    Task Add(User user);
-    Task SaveChanges();
+    Task<UserAccount?> GetByEmailAsync(string email, CancellationToken cancellationToken = default);
+
+    Task AddAsync(UserAccount user, CancellationToken cancellationToken = default);
+
+    Task SaveChangesAsync(CancellationToken cancellationToken = default);
 }

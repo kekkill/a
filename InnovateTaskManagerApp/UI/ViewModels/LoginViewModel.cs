@@ -1,122 +1,82 @@
-﻿using Client.Resources;
-using InnovateTaskManagerApp.Application.Commands;
-using InnovateTaskManagerApp.Application.Interfaces;
-using InnovateTaskManagerApp.Application.Models;
-using InnovateTaskManagerApp.UI.Views;
+﻿using Client.Application.Interfaces;
+using Prism.Commands;
 using Prism.Mvvm;
 
-namespace InnovateTaskManagerApp.UI.ViewModels
+namespace Client.UI.ViewModels;
+
+public sealed class LoginWindowViewModel : BindableBase
 {
-    public class LoginViewModel : BindableBase
+    private readonly IAuthClient _authClient;
+    private readonly IMessageBoxService _messageBoxService;
+    private readonly IWindowService _windowService;
+
+    private string _email = "admin@company.com";
+    private string _password = "Admin123!";
+    private bool _isBusy;
+
+    public LoginWindowViewModel(
+        IAuthClient authClient,
+        IMessageBoxService messageBoxService,
+        IWindowService windowService)
     {
-        private readonly IAuthClient _authClient;
-        private readonly IWindowService _windowService;
+        _authClient = authClient;
+        _messageBoxService = messageBoxService;
+        _windowService = windowService;
 
-        private string _userName = string.Empty;
-        private string _password = string.Empty;
-        private string _errorText = string.Empty;
-        private bool _isBusy;
+        LoginCommand = new DelegateCommand(async () => await ExecuteLoginAsync());
+    }
 
-        public LoginViewModel(IAuthClient authClient, IWindowService windowService)
+    public event Action? RequestClose;
+
+    public string Email
+    {
+        get => _email;
+        set => SetProperty(ref _email, value);
+    }
+
+    public string Password
+    {
+        get => _password;
+        set => SetProperty(ref _password, value);
+    }
+
+    public bool IsBusy
+    {
+        get => _isBusy;
+        set => SetProperty(ref _isBusy, value);
+    }
+
+    public DelegateCommand LoginCommand { get; }
+
+    private async Task ExecuteLoginAsync()
+    {
+        if (IsBusy)
         {
-            _authClient = authClient;
-            _windowService = windowService;
-
-            LoginCommand = new AsyncDelegateCommand(ExecuteLoginAsync, CanExecuteCommands);
-            OpenRegisterCommand = new AsyncDelegateCommand(ExecuteOpenRegisterAsync, CanExecuteCommands);
+            return;
         }
 
-        public string UserName
+        if (string.IsNullOrWhiteSpace(Email) || string.IsNullOrWhiteSpace(Password))
         {
-            get => _userName;
-            set => SetProperty(ref _userName, value);
+            _messageBoxService.ShowError("Enter email and password.", "Login");
+            return;
         }
 
-        public string Password
+        try
         {
-            get => _password;
-            set => SetProperty(ref _password, value);
+            IsBusy = true;
+
+            await _authClient.LoginAsync(Email.Trim(), Password);
+
+            _windowService.OpenMainWindow();
+            RequestClose?.Invoke();
         }
-
-        public string ErrorText
+        catch (Exception ex)
         {
-            get => _errorText;
-            set => SetProperty(ref _errorText, value);
+            _messageBoxService.ShowError(ex.Message, "Login");
         }
-
-        public bool IsBusy
+        finally
         {
-            get => _isBusy;
-            private set
-            {
-                if (SetProperty(ref _isBusy, value))
-                {
-                    RaiseCommands();
-                }
-            }
-        }
-
-        public AsyncDelegateCommand LoginCommand { get; }
-        public AsyncDelegateCommand OpenRegisterCommand { get; }
-
-        private bool CanExecuteCommands()
-        {
-            return !IsBusy;
-        }
-
-        private async Task ExecuteLoginAsync()
-        {
-            try
-            {
-                ErrorText = string.Empty;
-
-                if (string.IsNullOrWhiteSpace(UserName))
-                {
-                    ErrorText = ComfortLocalization.Get("Login_Error_UserNameRequired");
-                    return;
-                }
-
-                if (string.IsNullOrWhiteSpace(Password))
-                {
-                    ErrorText = ComfortLocalization.Get("Login_Error_PasswordRequired");
-                    return;
-                }
-
-                IsBusy = true;
-
-                LoginRequest request = new LoginRequest
-                {
-                    UserName = UserName.Trim(),
-                    Password = Password
-                };
-
-                await _authClient.Login(request);
-                await _authClient.GetMe();
-
-                _windowService.Show<MainWindow>();
-                _windowService.Close<LoginWindow>();
-            }
-            catch (Exception ex)
-            {
-                ErrorText = ex.Message;
-            }
-            finally
-            {
-                IsBusy = false;
-            }
-        }
-
-        private Task ExecuteOpenRegisterAsync()
-        {
-            _windowService.Show<RegisterWindow>();
-            _windowService.Close<LoginWindow>();
-            return Task.CompletedTask;
-        }
-
-        private void RaiseCommands()
-        {
-            LoginCommand.RaiseCanExecuteChanged();
-            OpenRegisterCommand.RaiseCanExecuteChanged();
+            IsBusy = false;
         }
     }
 }

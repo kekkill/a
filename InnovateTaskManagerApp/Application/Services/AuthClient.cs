@@ -1,51 +1,30 @@
-﻿using System.Net.Http;
-using InnovateTaskManagerApp.Application.Interfaces;
-using InnovateTaskManagerApp.Application.Models;
-using InnovateTaskManagerApp.Application.Session;
+﻿using Client.Application.Interfaces;
+using Client.Application.Models;
+using System.Net.Http;
 
-namespace InnovateTaskManagerApp.Application.Services
+namespace Client.Application.Services;
+
+public sealed class AuthClient : BaseApiClient, IAuthClient
 {
-    public class AuthClient : ApiClientBase, IAuthClient
+    private readonly ISessionService _sessionService;
+
+    public AuthClient(HttpClient httpClient, ISessionService sessionService)
+        : base(httpClient, sessionService)
     {
-        private readonly AuthSession _session;
+        _sessionService = sessionService;
+    }
 
-        public AuthClient(HttpClient httpClient, AuthSession session)
-            : base(httpClient, session)
-        {
-            _session = session;
-        }
-
-        public async Task Register(RegisterRequest request)
-        {
-            await PostAsync("api/auth/register", request, false);
-        }
-
-        public async Task<AuthResponse> Login(LoginRequest request)
-        {
-            AuthResponse auth = await PostAsync<LoginRequest, AuthResponse>(
-                "api/auth/login",
-                request,
-                false);
-
-            if (string.IsNullOrWhiteSpace(auth.Token))
+    public async Task LoginAsync(string email, string password, CancellationToken cancellationToken = default)
+    {
+        var response = await PostAsync<LoginRequestModel, LoginResponseModel>(
+            "api/auth/login",
+            new LoginRequestModel
             {
-                throw new InvalidOperationException("Token was not returned by server.");
-            }
+                Email = email,
+                Password = password
+            },
+            cancellationToken);
 
-            _session.SetToken(auth.Token);
-            return auth;
-        }
-
-        public async Task<MeResponse> GetMe()
-        {
-            MeResponse me = await GetAsync<MeResponse>("api/auth/me");
-            _session.SetCurrentUser(me);
-            return me;
-        }
-
-        public void Logout()
-        {
-            _session.Clear();
-        }
+        _sessionService.SetSession(response.AccessToken, response.Email, response.ExpiresAtUtc);
     }
 }

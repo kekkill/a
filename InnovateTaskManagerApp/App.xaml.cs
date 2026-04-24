@@ -1,81 +1,69 @@
-﻿using System.Net.Http;
-using System.Windows;
-using Client.Resources;
-using InnovateTaskManagerApp.Application.Interfaces;
-using InnovateTaskManagerApp.Application.Services;
-using InnovateTaskManagerApp.Application.Session;
-using InnovateTaskManagerApp.UI.ViewModels;
-using InnovateTaskManagerApp.UI.Views;
+﻿using Client.Application.Interfaces;
+using Client.Application.Services;
+using Client.UI.ViewModels;
+using Client.UI.Views;
 using Microsoft.Extensions.Configuration;
 using Prism.DryIoc;
 using Prism.Ioc;
+using System.Net.Http;
+using System.Windows;
 
-namespace InnovateTaskManagerApp
+namespace Client;
+
+public partial class App : PrismApplication
 {
-    public partial class App : PrismApplication
+    private readonly IConfiguration _configuration;
+
+    public App()
     {
-        private readonly IConfiguration _configuration;
+        _configuration = new ConfigurationBuilder()
+            .SetBasePath(AppContext.BaseDirectory)
+            .AddJsonFile("appsettings.json", optional: false, reloadOnChange: false)
+            .Build();
+    }
 
-        public App()
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        ShutdownMode = ShutdownMode.OnLastWindowClose;
+        base.OnStartup(e);
+    }
+
+    protected override Window CreateShell()
+    {
+        return Container.Resolve<LoginWindow>();
+    }
+
+    protected override void RegisterTypes(IContainerRegistry containerRegistry)
+    {
+        containerRegistry.RegisterSingleton<HttpClient>(CreateHttpClient);
+
+        containerRegistry.RegisterSingleton<ISessionService, SessionService>();
+        containerRegistry.RegisterSingleton<IWindowService, WindowService>();
+        containerRegistry.RegisterSingleton<IMessageBoxService, MessageBoxService>();
+        containerRegistry.RegisterSingleton<IFileDialogService, FileDialogService>();
+
+        containerRegistry.Register<IAuthClient, AuthClient>();
+        containerRegistry.Register<IEmployeesClient, EmployeesClient>();
+        containerRegistry.Register<ITasksClient, TasksClient>();
+
+        containerRegistry.Register<LoginWindowViewModel>();
+        containerRegistry.Register<MainWindowViewModel>();
+        containerRegistry.Register<EmployeesViewModel>();
+        containerRegistry.Register<TasksViewModel>();
+
+        containerRegistry.Register<LoginWindow>();
+        containerRegistry.Register<MainWindow>();
+    }
+
+    private HttpClient CreateHttpClient()
+    {
+        string baseUrl = _configuration["Api:BaseUrl"]
+            ?? throw new InvalidOperationException("Api:BaseUrl is not configured.");
+
+        return new HttpClient
         {
-            _configuration = new ConfigurationBuilder()
-                .SetBasePath(AppContext.BaseDirectory)
-                .AddJsonFile("appsettings.json", optional: false, reloadOnChange: false)
-                .Build();
-        }
-
-        protected override void OnStartup(StartupEventArgs e)
-        {
-            ShutdownMode = ShutdownMode.OnLastWindowClose;
-            LocalizationManager.ApplyStartupCulture();
-            base.OnStartup(e);
-        }
-
-        protected override Window CreateShell()
-        {
-            return Container.Resolve<LanguageSelectionWindow>();
-        }
-
-        protected override void RegisterTypes(IContainerRegistry containerRegistry)
-        {
-            containerRegistry.RegisterSingleton<AuthSession>();
-            containerRegistry.RegisterSingleton<HttpClient>(CreateHttpClient);
-            containerRegistry.RegisterSingleton<IWindowService, WindowService>();
-            containerRegistry.RegisterSingleton<ITaskAssignmentPolicy, TaskAssignmentPolicy>();
-
-            containerRegistry.Register<IAuthClient, AuthClient>();
-            containerRegistry.Register<ITasksClient, TasksClient>();
-            containerRegistry.Register<IPrioritiesClient, PrioritiesClient>();
-            containerRegistry.Register<IProcessesClient, ProcessesClient>();
-            containerRegistry.Register<IUsersClient, UsersClient>();
-
-            containerRegistry.Register<ITaskReferenceDataService, TaskReferenceDataService>();
-            containerRegistry.Register<ITaskListService, TaskListService>();
-
-            containerRegistry.Register<SystemClient>();
-
-            containerRegistry.Register<LoginViewModel>();
-            containerRegistry.Register<RegisterViewModel>();
-            containerRegistry.Register<TasksViewModel>();
-            containerRegistry.Register<ProcessesViewModel>();
-            containerRegistry.Register<PrioritiesViewModel>();
-            containerRegistry.Register<DebugViewModel>();
-
-            containerRegistry.Register<LanguageSelectionWindow>();
-            containerRegistry.Register<LoginWindow>();
-            containerRegistry.Register<RegisterWindow>();
-            containerRegistry.Register<MainWindow>();
-        }
-
-        private HttpClient CreateHttpClient()
-        {
-            string baseUrl = _configuration["Api:BaseUrl"]
-                ?? throw new InvalidOperationException("Api:BaseUrl is not configured.");
-
-            return new HttpClient
-            {
-                BaseAddress = new Uri(baseUrl, UriKind.Absolute)
-            };
-        }
+            BaseAddress = new Uri(baseUrl, UriKind.Absolute),
+            Timeout = TimeSpan.FromSeconds(30)
+        };
     }
 }

@@ -2,70 +2,57 @@
 using System.Security.Claims;
 using System.Text;
 using Api.Domain.Entities;
+using Api.Infrastructure.Options;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
-namespace Api.Application.Security
+namespace Api.Application.Security;
+
+public sealed class JwtTokenService : IJwtTokenService
 {
-    public class JwtTokenService : IJwtTokenService
+    private readonly JwtOptions _jwtOptions;
+
+    public JwtTokenService(IOptions<JwtOptions> jwtOptions)
     {
-        private readonly IConfiguration _config;
+        _jwtOptions = jwtOptions.Value;
+    }
 
-        public JwtTokenService(IConfiguration config)
+    public JwtTokenResult CreateToken(UserAccount user)
+    {
+        var now = DateTime.UtcNow;
+        var expiresAtUtc = now.AddMinutes(_jwtOptions.AccessTokenLifetimeMinutes);
+
+        var claims = new List<Claim>
         {
-            _config = config;
-        }
+            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new(ClaimTypes.Email, user.Email),
+            new(ClaimTypes.Role, user.Role.ToString())
+        };
 
-        public string CreateToken(User user)
+        var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtOptions.SigningKey));
+        var encryptionKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtOptions.EncryptionKey));
+
+        var tokenDescriptor = new SecurityTokenDescriptor
         {
-            IConfigurationSection jwtSection = _config.GetSection("Jwt");
+            Subject = new ClaimsIdentity(claims),
+            Issuer = _jwtOptions.Issuer,
+            Audience = _jwtOptions.Audience,
+            NotBefore = now,
+            Expires = expiresAtUtc,
+            SigningCredentials = new SigningCredentials(signingKey, SecurityAlgorithms.HmacSha256),
+            EncryptingCredentials = new EncryptingCredentials(
+                encryptionKey,
+                SecurityAlgorithms.Aes256KW,
+                SecurityAlgorithms.Aes256CbcHmacSha512)
+        };
 
-            string issuer = jwtSection["Issuer"] ?? string.Empty;
-            string audience = jwtSection["Audience"] ?? string.Empty;
-            string key = jwtSection["Key"] ?? string.Empty;
+        var handler = new JwtSecurityTokenHandler();
+        var token = handler.CreateJwtSecurityToken(tokenDescriptor);
 
-            string expiresMinutesRaw = jwtSection["ExpiresMinutes"] ?? "60";
-            int expiresMinutes = int.Parse(expiresMinutesRaw);
-
-            if (string.IsNullOrWhiteSpace(issuer) ||
-                string.IsNullOrWhiteSpace(audience) ||
-                string.IsNullOrWhiteSpace(key))
-            {
-                throw new InvalidOperationException("Jwt settings are not configured (Issuer/Audience/Key).");
-            }
-
-            List<Claim> claims = new List<Claim>();
-
-            Claim subClaim = new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString());
-            claims.Add(subClaim);
-
-            Claim uniqueNameClaim = new Claim(JwtRegisteredClaimNames.UniqueName, user.UserName);
-            claims.Add(uniqueNameClaim);
-
-            Claim userNameClaim = new Claim("username", user.UserName);
-            claims.Add(userNameClaim);
-
-            if (!string.IsNullOrWhiteSpace(user.Role))
-            {
-                Claim roleClaim = new Claim(ClaimTypes.Role, user.Role);
-                claims.Add(roleClaim);
-            }
-
-            Claim jtiClaim = new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString());
-            claims.Add(jtiClaim);
-
-            SymmetricSecurityKey signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key));
-            SigningCredentials credentials = new SigningCredentials(signingKey, SecurityAlgorithms.HmacSha256);
-
-            JwtSecurityToken token = new JwtSecurityToken(
-                issuer: issuer,
-                audience: audience,
-                claims: claims,
-                expires: DateTime.UtcNow.AddMinutes(expiresMinutes),
-                signingCredentials: credentials
-            );
-
-            string jwt = new JwtSecurityTokenHandler().WriteToken(token);
-            return jwt;
-        }
+        return new JwtTokenResult
+        {
+            AccessToken = handler.WriteToken(token),
+            ExpiresAtUtc = expiresAtUtc
+        };
     }
 }

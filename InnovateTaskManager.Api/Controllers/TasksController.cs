@@ -1,80 +1,67 @@
-﻿using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
-using Api.Application.Interfaces;
-using Api.Dtos;
+﻿using Api.Application.Interfaces;
+using Api.Dtos.Common;
+using Api.Dtos.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace Api.Controllers
+namespace Api.Controllers;
+
+[ApiController]
+[Authorize]
+[Route("api/[controller]")]
+public sealed class TasksController : ControllerBase
 {
-    [ApiController]
-    [Route("api/tasks")]
-    [Authorize]
-    public class TasksController : ControllerBase
+    private readonly ITaskService _taskService;
+
+    public TasksController(ITaskService taskService)
     {
-        private readonly ITaskService _taskService;
+        _taskService = taskService;
+    }
 
-        public TasksController(ITaskService taskService)
-        {
-            _taskService = taskService;
-        }
+    [HttpGet]
+    [ProducesResponseType(typeof(PagedResultDto<TaskListItemDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<PagedResultDto<TaskListItemDto>>> Search(
+        [FromQuery] TaskSearchDto request,
+        CancellationToken cancellationToken)
+    {
+        var response = await _taskService.SearchAsync(request, cancellationToken);
+        return Ok(response);
+    }
 
-        private int GetUserId()
-        {
-            string? sub = User.FindFirstValue(JwtRegisteredClaimNames.Sub);
-            if (string.IsNullOrWhiteSpace(sub))
-            {
-                throw new UnauthorizedAccessException();
-            }
+    [HttpGet("{id:int}")]
+    [ProducesResponseType(typeof(TaskDetailsDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<TaskDetailsDto>> GetById(int id, CancellationToken cancellationToken)
+    {
+        var response = await _taskService.GetByIdAsync(id, cancellationToken);
+        return Ok(response);
+    }
 
-            int userId;
-            bool parsed = int.TryParse(sub, out userId);
-            if (!parsed)
-            {
-                throw new UnauthorizedAccessException();
-            }
+    [HttpPost]
+    [ProducesResponseType(typeof(TaskDetailsDto), StatusCodes.Status201Created)]
+    public async Task<ActionResult<TaskDetailsDto>> Create(
+        [FromBody] CreateTaskDto request,
+        CancellationToken cancellationToken)
+    {
+        var response = await _taskService.CreateAsync(request, cancellationToken);
+        return CreatedAtAction(nameof(GetById), new { id = response.Id }, response);
+    }
 
-            return userId;
-        }
+    [HttpPut("{id:int}")]
+    [ProducesResponseType(typeof(TaskDetailsDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<TaskDetailsDto>> Update(
+        int id,
+        [FromBody] UpdateTaskDto request,
+        CancellationToken cancellationToken)
+    {
+        var response = await _taskService.UpdateAsync(id, request, cancellationToken);
+        return Ok(response);
+    }
 
-        [HttpGet]
-        public async Task<IActionResult> GetMyTasks()
-        {
-            int userId = GetUserId();
-            List<TaskResponse> tasks = await _taskService.GetMyTasks(userId);
-            return Ok(tasks);
-        }
-
-        [HttpPost]
-        public async Task<IActionResult> Create(CreateTaskRequest request)
-        {
-            int userId = GetUserId();
-            TaskResponse created = await _taskService.Create(userId, request);
-            return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
-        }
-
-        [HttpGet("{id:int}")]
-        public async Task<IActionResult> GetById(int id)
-        {
-            int userId = GetUserId();
-            TaskResponse task = await _taskService.GetById(userId, id);
-            return Ok(task);
-        }
-
-        [HttpPut("{id:int}")]
-        public async Task<IActionResult> Update(int id, UpdateTaskRequest request)
-        {
-            int userId = GetUserId();
-            await _taskService.Update(userId, id, request);
-            return NoContent();
-        }
-
-        [HttpDelete("{id:int}")]
-        public async Task<IActionResult> Delete(int id)
-        {
-            int userId = GetUserId();
-            await _taskService.Delete(userId, id);
-            return NoContent();
-        }
+    [HttpDelete("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
+    {
+        await _taskService.DeleteAsync(id, cancellationToken);
+        return NoContent();
     }
 }

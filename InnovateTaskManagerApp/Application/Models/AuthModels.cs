@@ -1,26 +1,19 @@
-﻿namespace InnovateTaskManagerApp.Application.Models
+﻿namespace Client.Application.Models;
+
+public sealed class LoginRequestModel
 {
-    public class RegisterRequest
-    {
-        public string UserName { get; set; } = string.Empty;
-        public string Password { get; set; } = string.Empty;
-    }
+    public string Email { get; set; } = string.Empty;
 
-    public class LoginRequest
-    {
-        public string UserName { get; set; } = string.Empty;
-        public string Password { get; set; } = string.Empty;
-    }
+    public string Password { get; set; } = string.Empty;
+}
 
-    public class AuthResponse
-    {
-        public string Token { get; set; } = string.Empty;
-    }
+public sealed class LoginResponseModel
+{
+    public string AccessToken { get; set; } = string.Empty;
 
-    public class MeResponse
-    {
-        public string? UserId { get; set; }
-        public string? UserName { get; set; }
-        public string? Role { get; set; }
-    }
+    public DateTime ExpiresAtUtc { get; set; }
+
+    public string Email { get; set; } = string.Empty;
+
+    public string Role { get; set; } = string.Empty;
 }

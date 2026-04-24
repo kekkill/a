@@ -22,7 +22,7 @@ namespace Api.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.Entity("Api.Domain.Entities.PriorityItem", b =>
+            modelBuilder.Entity("Api.Domain.Entities.Employee", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -30,76 +30,51 @@ namespace Api.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("Level")
+                    b.Property<int>("Age")
                         .HasColumnType("int");
 
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(450)");
+                    b.Property<byte[]>("AvatarBytes")
+                        .HasColumnType("varbinary(max)");
 
-                    b.HasKey("Id");
+                    b.Property<string>("AvatarContentType")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
-                    b.HasIndex("Name")
-                        .IsUnique();
+                    b.Property<string>("AvatarFileName")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
 
-                    b.ToTable("Priorities");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            Level = 1,
-                            Name = "Low"
-                        },
-                        new
-                        {
-                            Id = 2,
-                            Level = 2,
-                            Name = "Medium"
-                        },
-                        new
-                        {
-                            Id = 3,
-                            Level = 3,
-                            Name = "High"
-                        });
-                });
-
-            modelBuilder.Entity("Api.Domain.Entities.ProcessItem", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<DateTime>("CreatedAt")
+                    b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
 
-                    b.Property<string>("Description")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<DateTime>("EmploymentDate")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("nvarchar(450)");
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
-                    b.Property<int>("OwnerUserId")
-                        .HasColumnType("int");
+                    b.Property<string>("Speciality")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
 
-                    b.Property<DateTime?>("UpdatedAt")
+                    b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Name")
-                        .IsUnique();
+                    b.HasIndex("EmploymentDate");
 
-                    b.HasIndex("OwnerUserId");
+                    b.HasIndex("Name");
 
-                    b.ToTable("Processes");
+                    b.HasIndex("Speciality");
+
+                    b.ToTable("Employees", (string)null);
                 });
 
-            modelBuilder.Entity("Api.Domain.Entities.TaskItem", b =>
+            modelBuilder.Entity("Api.Domain.Entities.EmployeeTask", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -107,52 +82,47 @@ namespace Api.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("AssignedToUserId")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime?>("CompletedAt")
+                    b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<int>("CreatedByUserId")
-                        .HasColumnType("int");
 
                     b.Property<string>("Description")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
 
                     b.Property<DateTime?>("DueDate")
                         .HasColumnType("datetime2");
 
-                    b.Property<int?>("PriorityId")
+                    b.Property<int>("EmployeeId")
                         .HasColumnType("int");
 
-                    b.Property<int?>("ProcessId")
+                    b.Property<int>("Priority")
                         .HasColumnType("int");
 
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
 
                     b.Property<string>("Title")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("AssignedToUserId");
+                    b.HasIndex("DueDate");
 
-                    b.HasIndex("CreatedByUserId");
+                    b.HasIndex("EmployeeId");
 
-                    b.HasIndex("PriorityId");
+                    b.HasIndex("Priority");
 
-                    b.HasIndex("ProcessId");
+                    b.HasIndex("Status");
 
-                    b.ToTable("Tasks");
+                    b.ToTable("EmployeeTasks", (string)null);
                 });
 
-            modelBuilder.Entity("Api.Domain.Entities.User", b =>
+            modelBuilder.Entity("Api.Domain.Entities.UserAccount", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -160,82 +130,47 @@ namespace Api.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
                     b.Property<string>("PasswordHash")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
-                    b.Property<string>("Role")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("UserName")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(450)");
+                    b.Property<int>("Role")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("UserName")
+                    b.HasIndex("Email")
                         .IsUnique();
 
-                    b.ToTable("Users");
+                    b.ToTable("UserAccounts", (string)null);
                 });
 
-            modelBuilder.Entity("Api.Domain.Entities.ProcessItem", b =>
+            modelBuilder.Entity("Api.Domain.Entities.EmployeeTask", b =>
                 {
-                    b.HasOne("Api.Domain.Entities.User", "OwnerUser")
-                        .WithMany("OwnedProcesses")
-                        .HasForeignKey("OwnerUserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("OwnerUser");
-                });
-
-            modelBuilder.Entity("Api.Domain.Entities.TaskItem", b =>
-                {
-                    b.HasOne("Api.Domain.Entities.User", "AssignedToUser")
-                        .WithMany("AssignedTasks")
-                        .HasForeignKey("AssignedToUserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Api.Domain.Entities.User", "CreatedByUser")
-                        .WithMany("CreatedTasks")
-                        .HasForeignKey("CreatedByUserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Api.Domain.Entities.PriorityItem", "Priority")
-                        .WithMany()
-                        .HasForeignKey("PriorityId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("Api.Domain.Entities.ProcessItem", "Process")
+                    b.HasOne("Api.Domain.Entities.Employee", "Employee")
                         .WithMany("Tasks")
-                        .HasForeignKey("ProcessId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
-                    b.Navigation("AssignedToUser");
-
-                    b.Navigation("CreatedByUser");
-
-                    b.Navigation("Priority");
-
-                    b.Navigation("Process");
+                    b.Navigation("Employee");
                 });
 
-            modelBuilder.Entity("Api.Domain.Entities.ProcessItem", b =>
+            modelBuilder.Entity("Api.Domain.Entities.Employee", b =>
                 {
                     b.Navigation("Tasks");
-                });
-
-            modelBuilder.Entity("Api.Domain.Entities.User", b =>
-                {
-                    b.Navigation("AssignedTasks");
-
-                    b.Navigation("CreatedTasks");
-
-                    b.Navigation("OwnedProcesses");
                 });
 #pragma warning restore 612, 618
         }
