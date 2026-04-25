@@ -1,4 +1,4 @@
-﻿using Api.Application.Interfaces;
+using Api.Application.Interfaces;
 using Api.Domain.Entities;
 using Api.Domain.Exceptions;
 using Api.Dtos.Common;
@@ -22,13 +22,11 @@ public sealed class TaskService : ITaskService
         _logger = logger;
     }
 
-    public async Task<PagedResultDto<TaskListItemDto>> SearchAsync(
-        TaskSearchDto request,
-        CancellationToken cancellationToken = default)
+    public async Task<PagedResultDto<TaskListItemDto>> SearchAsync(TaskSearchDto request)
     {
         NormalizeSearch(request);
 
-        var (items, totalCount) = await _taskRepository.SearchAsync(request, cancellationToken);
+        var (items, totalCount) = await _taskRepository.SearchAsync(request);
 
         return new PagedResultDto<TaskListItemDto>
         {
@@ -39,9 +37,10 @@ public sealed class TaskService : ITaskService
         };
     }
 
-    public async Task<TaskDetailsDto> GetByIdAsync(int id, CancellationToken cancellationToken = default)
+    public async Task<TaskDetailsDto> GetByIdAsync(int id)
     {
-        var task = await _taskRepository.GetByIdAsync(id, cancellationToken);
+        var task = await _taskRepository.GetByIdAsync(id);
+
         if (task is null)
         {
             throw new NotFoundException("Task was not found.");
@@ -50,13 +49,12 @@ public sealed class TaskService : ITaskService
         return MapDetails(task);
     }
 
-    public async Task<TaskDetailsDto> CreateAsync(
-        CreateTaskDto request,
-        CancellationToken cancellationToken = default)
+    public async Task<TaskDetailsDto> CreateAsync(CreateTaskDto request)
     {
         ValidateTask(request.Title, request.DueDate);
 
-        var employee = await _employeeRepository.GetByIdAsync(request.EmployeeId, cancellationToken);
+        var employee = await _employeeRepository.GetByIdAsync(request.EmployeeId);
+
         if (employee is null)
         {
             throw new NotFoundException("Employee for task was not found.");
@@ -76,8 +74,8 @@ public sealed class TaskService : ITaskService
             UpdatedAtUtc = now
         };
 
-        await _taskRepository.AddAsync(task, cancellationToken);
-        await _taskRepository.SaveChangesAsync(cancellationToken);
+        await _taskRepository.AddAsync(task);
+        await _taskRepository.SaveChangesAsync();
 
         _logger.LogInformation(
             "Task {TaskTitle} with id {TaskId} was created for employee {EmployeeId}",
@@ -100,20 +98,19 @@ public sealed class TaskService : ITaskService
         };
     }
 
-    public async Task<TaskDetailsDto> UpdateAsync(
-        int id,
-        UpdateTaskDto request,
-        CancellationToken cancellationToken = default)
+    public async Task<TaskDetailsDto> UpdateAsync(int id, UpdateTaskDto request)
     {
         ValidateTask(request.Title, request.DueDate);
 
-        var task = await _taskRepository.GetTrackedByIdAsync(id, cancellationToken);
+        var task = await _taskRepository.GetTrackedByIdAsync(id);
+
         if (task is null)
         {
             throw new NotFoundException("Task was not found.");
         }
 
-        var employee = await _employeeRepository.GetByIdAsync(request.EmployeeId, cancellationToken);
+        var employee = await _employeeRepository.GetByIdAsync(request.EmployeeId);
+
         if (employee is null)
         {
             throw new NotFoundException("Employee for task was not found.");
@@ -127,26 +124,27 @@ public sealed class TaskService : ITaskService
         task.EmployeeId = request.EmployeeId;
         task.UpdatedAtUtc = DateTime.UtcNow;
 
-        await _taskRepository.SaveChangesAsync(cancellationToken);
+        await _taskRepository.SaveChangesAsync();
 
         _logger.LogInformation("Task with id {TaskId} was updated", task.Id);
 
-        var updatedTask = await _taskRepository.GetByIdAsync(id, cancellationToken)
+        var updatedTask = await _taskRepository.GetByIdAsync(id)
             ?? throw new NotFoundException("Task was not found.");
 
         return MapDetails(updatedTask);
     }
 
-    public async Task DeleteAsync(int id, CancellationToken cancellationToken = default)
+    public async Task DeleteAsync(int id)
     {
-        var task = await _taskRepository.GetTrackedByIdAsync(id, cancellationToken);
+        var task = await _taskRepository.GetTrackedByIdAsync(id);
+
         if (task is null)
         {
             throw new NotFoundException("Task was not found.");
         }
 
         _taskRepository.Remove(task);
-        await _taskRepository.SaveChangesAsync(cancellationToken);
+        await _taskRepository.SaveChangesAsync();
 
         _logger.LogInformation("Task with id {TaskId} was deleted", id);
     }

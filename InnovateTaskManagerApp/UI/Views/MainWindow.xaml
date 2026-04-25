@@ -38,12 +38,12 @@
         </Border>
 
         <TabControl Margin="12">
-            <TabItem Header="Employees">
-                <views:EmployeesView DataContext="{Binding Employees}" />
+            <TabItem Header="Tasks">
+                <views:TasksView DataContext="{Binding Tasks}"/>
             </TabItem>
 
-            <TabItem Header="Tasks">
-                <views:TasksView DataContext="{Binding Tasks}" />
+            <TabItem Header="Employees">
+                <views:EmployeesView DataContext="{Binding Employees}"/>
             </TabItem>
         </TabControl>
     </DockPanel>

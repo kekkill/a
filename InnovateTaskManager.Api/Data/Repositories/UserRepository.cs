@@ -1,4 +1,4 @@
-﻿using Api.Application.Interfaces;
+using Api.Application.Interfaces;
 using Api.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,22 +13,22 @@ public sealed class UserRepository : IUserRepository
         _dbContext = dbContext;
     }
 
-    public Task<UserAccount?> GetByEmailAsync(string email, CancellationToken cancellationToken = default)
+    public Task<UserAccount?> GetByEmailAsync(string email)
     {
         var normalizedEmail = email.Trim().ToLowerInvariant();
 
         return _dbContext.UserAccounts
             .AsNoTracking()
-            .FirstOrDefaultAsync(x => x.Email == normalizedEmail, cancellationToken);
+            .FirstOrDefaultAsync(x => x.Email == normalizedEmail);
     }
 
-    public Task AddAsync(UserAccount user, CancellationToken cancellationToken = default)
+    public Task AddAsync(UserAccount user)
     {
-        return _dbContext.UserAccounts.AddAsync(user, cancellationToken).AsTask();
+        return _dbContext.UserAccounts.AddAsync(user).AsTask();
     }
 
-    public Task SaveChangesAsync(CancellationToken cancellationToken = default)
+    public Task SaveChangesAsync()
     {
-        return _dbContext.SaveChangesAsync(cancellationToken);
+        return _dbContext.SaveChangesAsync();
     }
 }

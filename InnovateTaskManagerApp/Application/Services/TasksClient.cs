@@ -1,4 +1,4 @@
-﻿using Client.Application.Interfaces;
+using Client.Application.Interfaces;
 using Client.Application.Models;
 using System.Net.Http;
 
@@ -11,48 +11,38 @@ public sealed class TasksClient : BaseApiClient, ITasksClient
     {
     }
 
-    public Task<PagedResultModel<TaskListItemModel>> SearchAsync(
-        TaskSearchModel request,
-        CancellationToken cancellationToken = default)
+    public Task<PagedResultModel<TaskListItemModel>> SearchAsync(TaskSearchModel request)
     {
         var query = BuildQueryString(new Dictionary<string, string?>
         {
             ["search"] = request.Search,
             ["employeeId"] = request.EmployeeId?.ToString(),
-            ["status"] = request.Status.HasValue ? ((int)request.Status.Value).ToString() : null,
-            ["priority"] = request.Priority.HasValue ? ((int)request.Priority.Value).ToString() : null,
+            ["status"] = request.Status?.ToString(),
+            ["priority"] = request.Priority?.ToString(),
             ["page"] = request.Page.ToString(),
             ["pageSize"] = request.PageSize.ToString()
         });
 
-        return GetAsync<PagedResultModel<TaskListItemModel>>(
-            $"api/tasks?{query}",
-            cancellationToken);
+        return GetAsync<PagedResultModel<TaskListItemModel>>($"api/tasks?{query}");
     }
 
-    public Task<TaskDetailsModel> CreateAsync(
-        SaveTaskModel request,
-        CancellationToken cancellationToken = default)
+    public Task<TaskDetailsModel> GetByIdAsync(int id)
     {
-        return PostAsync<SaveTaskModel, TaskDetailsModel>(
-            "api/tasks",
-            request,
-            cancellationToken);
+        return GetAsync<TaskDetailsModel>($"api/tasks/{id}");
     }
 
-    public Task<TaskDetailsModel> UpdateAsync(
-        int id,
-        SaveTaskModel request,
-        CancellationToken cancellationToken = default)
+    public Task<TaskDetailsModel> CreateAsync(SaveTaskModel request)
     {
-        return PutAsync<SaveTaskModel, TaskDetailsModel>(
-            $"api/tasks/{id}",
-            request,
-            cancellationToken);
+        return PostAsync<SaveTaskModel, TaskDetailsModel>("api/tasks", request);
     }
 
-    public Task DeleteAsync(int id, CancellationToken cancellationToken = default)
+    public Task<TaskDetailsModel> UpdateAsync(int id, SaveTaskModel request)
     {
-        return DeleteAsync($"api/tasks/{id}", cancellationToken);
+        return PutAsync<SaveTaskModel, TaskDetailsModel>($"api/tasks/{id}", request);
+    }
+
+    public Task DeleteAsync(int id)
+    {
+        return DeleteAsync($"api/tasks/{id}");
     }
 }

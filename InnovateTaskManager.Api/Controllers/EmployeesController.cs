@@ -19,59 +19,64 @@ public sealed class EmployeesController : ControllerBase
     }
 
     [HttpGet]
-    [ProducesResponseType(typeof(PagedResultDto<EmployeeListItemDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<PagedResultDto<EmployeeListItemDto>>> Search(
-        [FromQuery] EmployeeSearchDto request,
-        CancellationToken cancellationToken)
+        string? search = null,
+        int? ageFrom = null,
+        int? ageTo = null,
+        DateTime? employmentDateFrom = null,
+        DateTime? employmentDateTo = null,
+        string? sortBy = "name",
+        bool sortDescending = false,
+        int page = 1,
+        int pageSize = 10)
     {
-        var response = await _employeeService.SearchAsync(request, cancellationToken);
+        var request = new EmployeeSearchDto
+        {
+            Search = search,
+            AgeFrom = ageFrom,
+            AgeTo = ageTo,
+            EmploymentDateFrom = employmentDateFrom,
+            EmploymentDateTo = employmentDateTo,
+            SortBy = sortBy,
+            SortDescending = sortDescending,
+            Page = page,
+            PageSize = pageSize
+        };
+
+        var response = await _employeeService.SearchAsync(request);
         return Ok(response);
     }
 
     [HttpGet("{id:int}")]
-    [ProducesResponseType(typeof(EmployeeDetailsDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<EmployeeDetailsDto>> GetById(int id, CancellationToken cancellationToken)
+    public async Task<ActionResult<EmployeeDetailsDto>> GetById(int id)
     {
-        var response = await _employeeService.GetByIdAsync(id, cancellationToken);
+        var response = await _employeeService.GetByIdAsync(id);
         return Ok(response);
     }
 
     [HttpPost]
-    [ProducesResponseType(typeof(EmployeeDetailsDto), StatusCodes.Status201Created)]
-    public async Task<ActionResult<EmployeeDetailsDto>> Create(
-        [FromBody] CreateEmployeeDto request,
-        CancellationToken cancellationToken)
+    public async Task<ActionResult<EmployeeDetailsDto>> Create(CreateEmployeeDto request)
     {
-        var response = await _employeeService.CreateAsync(request, cancellationToken);
+        var response = await _employeeService.CreateAsync(request);
         return CreatedAtAction(nameof(GetById), new { id = response.Id }, response);
     }
 
     [HttpPut("{id:int}")]
-    [ProducesResponseType(typeof(EmployeeDetailsDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<EmployeeDetailsDto>> Update(
-        int id,
-        [FromBody] UpdateEmployeeDto request,
-        CancellationToken cancellationToken)
+    public async Task<ActionResult<EmployeeDetailsDto>> Update(int id, UpdateEmployeeDto request)
     {
-        var response = await _employeeService.UpdateAsync(id, request, cancellationToken);
+        var response = await _employeeService.UpdateAsync(id, request);
         return Ok(response);
     }
 
     [HttpDelete("{id:int}")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
+    public async Task<IActionResult> Delete(int id)
     {
-        await _employeeService.DeleteAsync(id, cancellationToken);
+        await _employeeService.DeleteAsync(id);
         return NoContent();
     }
 
     [HttpPost("{id:int}/avatar")]
-    [RequestSizeLimit(2 * 1024 * 1024)]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> UploadAvatar(
-        int id,
-        IFormFile file,
-        CancellationToken cancellationToken)
+    public async Task<IActionResult> UploadAvatar(int id, IFormFile file)
     {
         if (file is null)
         {
@@ -79,23 +84,21 @@ public sealed class EmployeesController : ControllerBase
         }
 
         await using var memoryStream = new MemoryStream();
-        await file.CopyToAsync(memoryStream, cancellationToken);
+        await file.CopyToAsync(memoryStream);
 
         await _employeeService.UploadAvatarAsync(
             id,
             memoryStream.ToArray(),
             file.FileName,
-            file.ContentType,
-            cancellationToken);
+            file.ContentType);
 
         return NoContent();
     }
 
-    [AllowAnonymous]
     [HttpGet("{id:int}/avatar")]
-    public async Task<IActionResult> GetAvatar(int id, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetAvatar(int id)
     {
-        var (content, contentType) = await _employeeService.GetAvatarAsync(id, cancellationToken);
+        var (content, contentType) = await _employeeService.GetAvatarAsync(id);
         return File(content, contentType);
     }
 }

@@ -1,12 +1,12 @@
-﻿using Api.Domain.Entities;
+using Api.Domain.Entities;
 
 namespace Api.Application.Interfaces;
 
 public interface IUserRepository
 {
-    Task<UserAccount?> GetByEmailAsync(string email, CancellationToken cancellationToken = default);
+    Task<UserAccount?> GetByEmailAsync(string email);
 
-    Task AddAsync(UserAccount user, CancellationToken cancellationToken = default);
+    Task AddAsync(UserAccount user);
 
-    Task SaveChangesAsync(CancellationToken cancellationToken = default);
+    Task SaveChangesAsync();
 }

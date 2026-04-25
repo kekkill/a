@@ -1,4 +1,4 @@
-﻿namespace Client.Application.Models;
+namespace Client.Application.Models;
 
 public sealed class ApiErrorModel
 {
@@ -25,6 +25,17 @@ public sealed class PagedResultModel<T>
 }
 
 public sealed class EmployeeLookupModel
+{
+    public int Id { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    public string? AvatarUrl { get; set; }
+
+    public override string ToString() => Name;
+}
+
+public sealed class LookupItemModel
 {
     public int Id { get; set; }
 

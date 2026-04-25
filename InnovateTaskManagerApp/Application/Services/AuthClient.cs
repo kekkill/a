@@ -1,4 +1,4 @@
-﻿using Client.Application.Interfaces;
+using Client.Application.Interfaces;
 using Client.Application.Models;
 using System.Net.Http;
 
@@ -14,7 +14,7 @@ public sealed class AuthClient : BaseApiClient, IAuthClient
         _sessionService = sessionService;
     }
 
-    public async Task LoginAsync(string email, string password, CancellationToken cancellationToken = default)
+    public async Task LoginAsync(string email, string password)
     {
         var response = await PostAsync<LoginRequestModel, LoginResponseModel>(
             "api/auth/login",
@@ -22,8 +22,7 @@ public sealed class AuthClient : BaseApiClient, IAuthClient
             {
                 Email = email,
                 Password = password
-            },
-            cancellationToken);
+            });
 
         _sessionService.SetSession(response.AccessToken, response.Email, response.ExpiresAtUtc);
     }

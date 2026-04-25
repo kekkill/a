@@ -1,4 +1,4 @@
-﻿using Client.Application.Interfaces;
+using Client.Application.Interfaces;
 using Client.Application.Models;
 using System.IO;
 using System.Net.Http;
@@ -13,9 +13,7 @@ public sealed class EmployeesClient : BaseApiClient, IEmployeesClient
     {
     }
 
-    public async Task<PagedResultModel<EmployeeListItemModel>> SearchAsync(
-        EmployeeSearchModel request,
-        CancellationToken cancellationToken = default)
+    public async Task<PagedResultModel<EmployeeListItemModel>> SearchAsync(EmployeeSearchModel request)
     {
         var query = BuildQueryString(new Dictionary<string, string?>
         {
@@ -24,9 +22,7 @@ public sealed class EmployeesClient : BaseApiClient, IEmployeesClient
             ["pageSize"] = request.PageSize.ToString()
         });
 
-        var result = await GetAsync<PagedResultModel<EmployeeListItemModel>>(
-            $"api/employees?{query}",
-            cancellationToken);
+        var result = await GetAsync<PagedResultModel<EmployeeListItemModel>>($"api/employees?{query}");
 
         foreach (var item in result.Items)
         {
@@ -39,62 +35,62 @@ public sealed class EmployeesClient : BaseApiClient, IEmployeesClient
         return result;
     }
 
-    public async Task<IReadOnlyCollection<EmployeeLookupModel>> GetLookupAsync(
-        CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyCollection<EmployeeLookupModel>> GetLookupAsync()
     {
         var result = await SearchAsync(new EmployeeSearchModel
         {
             Page = 1,
             PageSize = 1000
-        }, cancellationToken);
+        });
 
         return result.Items
             .OrderBy(x => x.Name)
             .Select(x => new EmployeeLookupModel
             {
                 Id = x.Id,
-                Name = x.Name
+                Name = x.Name,
+                AvatarUrl = x.AvatarUrl
             })
             .ToArray();
     }
 
-    public Task<EmployeeDetailsModel> CreateAsync(
-        SaveEmployeeModel request,
-        CancellationToken cancellationToken = default)
+    public async Task<EmployeeDetailsModel> GetByIdAsync(int id)
     {
-        return PostAsync<SaveEmployeeModel, EmployeeDetailsModel>(
-            "api/employees",
-            request,
-            cancellationToken);
+        var employee = await GetAsync<EmployeeDetailsModel>($"api/employees/{id}");
+
+        if (!string.IsNullOrWhiteSpace(employee.AvatarUrl))
+        {
+            employee.AvatarUrl = BuildAbsoluteUrl(employee.AvatarUrl);
+        }
+
+        return employee;
     }
 
-    public Task<EmployeeDetailsModel> UpdateAsync(
-        int id,
-        SaveEmployeeModel request,
-        CancellationToken cancellationToken = default)
+    public Task<EmployeeDetailsModel> CreateAsync(SaveEmployeeModel request)
     {
-        return PutAsync<SaveEmployeeModel, EmployeeDetailsModel>(
-            $"api/employees/{id}",
-            request,
-            cancellationToken);
+        return PostAsync<SaveEmployeeModel, EmployeeDetailsModel>("api/employees", request);
     }
 
-    public Task DeleteAsync(int id, CancellationToken cancellationToken = default)
+    public Task<EmployeeDetailsModel> UpdateAsync(int id, SaveEmployeeModel request)
     {
-        return DeleteAsync($"api/employees/{id}", cancellationToken);
+        return PutAsync<SaveEmployeeModel, EmployeeDetailsModel>($"api/employees/{id}", request);
     }
 
-    public async Task UploadAvatarAsync(int id, string filePath, CancellationToken cancellationToken = default)
+    public Task DeleteAsync(int id)
+    {
+        return DeleteAsync($"api/employees/{id}");
+    }
+
+    public async Task UploadAvatarAsync(int id, string filePath)
     {
         await using var fileStream = File.OpenRead(filePath);
-
-        var streamContent = new StreamContent(fileStream);
-        streamContent.Headers.ContentType = MediaTypeHeaderValue.Parse(GetImageContentType(filePath));
+        using var fileContent = new StreamContent(fileStream);
+        fileContent.Headers.ContentType = MediaTypeHeaderValue.Parse(GetImageContentType(filePath));
 
         using var content = new MultipartFormDataContent();
-        content.Add(streamContent, "file", Path.GetFileName(filePath));
+        content.Add(fileContent, "file", Path.GetFileName(filePath));
 
-        await PostMultipartAsync($"api/employees/{id}/avatar", content, cancellationToken);
+        await PostMultipartAsync($"api/employees/{id}/avatar", content);
     }
 
     private static string GetImageContentType(string filePath)

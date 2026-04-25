@@ -1,4 +1,4 @@
-﻿using Api.Application.Interfaces;
+using Api.Application.Interfaces;
 using Api.Domain.Entities;
 using Api.Dtos.Employees;
 using Microsoft.EntityFrameworkCore;
@@ -14,9 +14,7 @@ public sealed class EmployeeRepository : IEmployeeRepository
         _dbContext = dbContext;
     }
 
-    public async Task<(IReadOnlyCollection<Employee> Items, int TotalCount)> SearchAsync(
-        EmployeeSearchDto request,
-        CancellationToken cancellationToken = default)
+    public async Task<(IReadOnlyCollection<Employee> Items, int TotalCount)> SearchAsync(EmployeeSearchDto request)
     {
         IQueryable<Employee> query = _dbContext.Employees.AsNoTracking();
 
@@ -51,45 +49,45 @@ public sealed class EmployeeRepository : IEmployeeRepository
 
         query = ApplySorting(query, request);
 
-        var totalCount = await query.CountAsync(cancellationToken);
+        var totalCount = await query.CountAsync();
 
         var items = await query
             .Skip((request.Page - 1) * request.PageSize)
             .Take(request.PageSize)
-            .ToListAsync(cancellationToken);
+            .ToListAsync();
 
         return (items, totalCount);
     }
 
-    public Task<Employee?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
+    public Task<Employee?> GetByIdAsync(int id)
     {
         return _dbContext.Employees
             .AsNoTracking()
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+            .FirstOrDefaultAsync(x => x.Id == id);
     }
 
-    public Task<Employee?> GetByIdWithTasksAsync(int id, CancellationToken cancellationToken = default)
+    public Task<Employee?> GetByIdWithTasksAsync(int id)
     {
         return _dbContext.Employees
             .AsNoTracking()
             .Include(x => x.Tasks)
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+            .FirstOrDefaultAsync(x => x.Id == id);
     }
 
-    public Task<Employee?> GetTrackedByIdAsync(int id, CancellationToken cancellationToken = default)
+    public Task<Employee?> GetTrackedByIdAsync(int id)
     {
         return _dbContext.Employees
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+            .FirstOrDefaultAsync(x => x.Id == id);
     }
 
-    public Task<bool> ExistsAsync(int id, CancellationToken cancellationToken = default)
+    public Task<bool> ExistsAsync(int id)
     {
-        return _dbContext.Employees.AnyAsync(x => x.Id == id, cancellationToken);
+        return _dbContext.Employees.AnyAsync(x => x.Id == id);
     }
 
-    public Task AddAsync(Employee employee, CancellationToken cancellationToken = default)
+    public Task AddAsync(Employee employee)
     {
-        return _dbContext.Employees.AddAsync(employee, cancellationToken).AsTask();
+        return _dbContext.Employees.AddAsync(employee).AsTask();
     }
 
     public void Remove(Employee employee)
@@ -97,9 +95,9 @@ public sealed class EmployeeRepository : IEmployeeRepository
         _dbContext.Employees.Remove(employee);
     }
 
-    public Task SaveChangesAsync(CancellationToken cancellationToken = default)
+    public Task SaveChangesAsync()
     {
-        return _dbContext.SaveChangesAsync(cancellationToken);
+        return _dbContext.SaveChangesAsync();
     }
 
     private static IQueryable<Employee> ApplySorting(IQueryable<Employee> query, EmployeeSearchDto request)
@@ -110,13 +108,10 @@ public sealed class EmployeeRepository : IEmployeeRepository
         {
             ("age", false) => query.OrderBy(x => x.Age).ThenBy(x => x.Name),
             ("age", true) => query.OrderByDescending(x => x.Age).ThenBy(x => x.Name),
-
             ("speciality", false) => query.OrderBy(x => x.Speciality).ThenBy(x => x.Name),
             ("speciality", true) => query.OrderByDescending(x => x.Speciality).ThenBy(x => x.Name),
-
             ("employmentdate", false) => query.OrderBy(x => x.EmploymentDate).ThenBy(x => x.Name),
             ("employmentdate", true) => query.OrderByDescending(x => x.EmploymentDate).ThenBy(x => x.Name),
-
             ("name", true) => query.OrderByDescending(x => x.Name),
             _ => query.OrderBy(x => x.Name)
         };

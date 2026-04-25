@@ -1,21 +1,16 @@
-﻿using Client.Application.Models;
+using Client.Application.Models;
 
 namespace Client.Application.Interfaces;
 
 public interface ITasksClient
 {
-    Task<PagedResultModel<TaskListItemModel>> SearchAsync(
-        TaskSearchModel request,
-        CancellationToken cancellationToken = default);
+    Task<PagedResultModel<TaskListItemModel>> SearchAsync(TaskSearchModel request);
 
-    Task<TaskDetailsModel> CreateAsync(
-        SaveTaskModel request,
-        CancellationToken cancellationToken = default);
+    Task<TaskDetailsModel> GetByIdAsync(int id);
 
-    Task<TaskDetailsModel> UpdateAsync(
-        int id,
-        SaveTaskModel request,
-        CancellationToken cancellationToken = default);
+    Task<TaskDetailsModel> CreateAsync(SaveTaskModel request);
 
-    Task DeleteAsync(int id, CancellationToken cancellationToken = default);
+    Task<TaskDetailsModel> UpdateAsync(int id, SaveTaskModel request);
+
+    Task DeleteAsync(int id);
 }

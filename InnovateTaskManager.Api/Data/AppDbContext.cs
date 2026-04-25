@@ -5,7 +5,7 @@ namespace Api.Data;
 
 public sealed class AppDbContext : DbContext
 {
-    public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
+    public AppDbContext(DbContextOptions options) : base(options)
     {
     }
 
@@ -75,12 +75,10 @@ public sealed class AppDbContext : DbContext
                 .HasMaxLength(2000);
 
             entity.Property(x => x.Status)
-                .IsRequired()
-                .HasConversion<int>();
+                .IsRequired();
 
             entity.Property(x => x.Priority)
-                .IsRequired()
-                .HasConversion<int>();
+                .IsRequired();
 
             entity.Property(x => x.CreatedAtUtc)
                 .IsRequired();

@@ -1,6 +1,5 @@
 ﻿using Api.Application.Interfaces;
 using Api.Dtos.Auth;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Controllers;
@@ -16,14 +15,10 @@ public sealed class AuthController : ControllerBase
         _authService = authService;
     }
 
-    [AllowAnonymous]
     [HttpPost("login")]
-    [ProducesResponseType(typeof(LoginResponseDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<LoginResponseDto>> Login(
-        [FromBody] LoginRequestDto request,
-        CancellationToken cancellationToken)
+    public async Task<ActionResult<LoginResponseDto>> Login(LoginRequestDto request)
     {
-        var response = await _authService.LoginAsync(request, cancellationToken);
+        var response = await _authService.LoginAsync(request);
         return Ok(response);
     }
 }

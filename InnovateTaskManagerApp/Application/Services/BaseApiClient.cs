@@ -1,4 +1,4 @@
-﻿using Client.Application.Interfaces;
+using Client.Application.Interfaces;
 using Client.Application.Models;
 using System.Net;
 using System.Net.Http;
@@ -24,55 +24,46 @@ public abstract class BaseApiClient
         _sessionService = sessionService;
     }
 
-    protected async Task<T> GetAsync<T>(string uri, CancellationToken cancellationToken = default)
+    protected async Task<T> GetAsync<T>(string uri)
     {
         using var request = CreateRequest(HttpMethod.Get, uri);
-        using var response = await _httpClient.SendAsync(request, cancellationToken);
-        return await ReadResponseAsync<T>(response, cancellationToken);
+        using var response = await _httpClient.SendAsync(request);
+        return await ReadResponseAsync<T>(response);
     }
 
-    protected async Task<TResponse> PostAsync<TRequest, TResponse>(
-        string uri,
-        TRequest body,
-        CancellationToken cancellationToken = default)
+    protected async Task<TResponse> PostAsync<TRequest, TResponse>(string uri, TRequest body)
     {
         using var request = CreateRequest(HttpMethod.Post, uri, CreateJsonContent(body));
-        using var response = await _httpClient.SendAsync(request, cancellationToken);
-        return await ReadResponseAsync<TResponse>(response, cancellationToken);
+        using var response = await _httpClient.SendAsync(request);
+        return await ReadResponseAsync<TResponse>(response);
     }
 
-    protected async Task<TResponse> PutAsync<TRequest, TResponse>(
-        string uri,
-        TRequest body,
-        CancellationToken cancellationToken = default)
+    protected async Task<TResponse> PutAsync<TRequest, TResponse>(string uri, TRequest body)
     {
         using var request = CreateRequest(HttpMethod.Put, uri, CreateJsonContent(body));
-        using var response = await _httpClient.SendAsync(request, cancellationToken);
-        return await ReadResponseAsync<TResponse>(response, cancellationToken);
+        using var response = await _httpClient.SendAsync(request);
+        return await ReadResponseAsync<TResponse>(response);
     }
 
-    protected async Task DeleteAsync(string uri, CancellationToken cancellationToken = default)
+    protected async Task DeleteAsync(string uri)
     {
         using var request = CreateRequest(HttpMethod.Delete, uri);
-        using var response = await _httpClient.SendAsync(request, cancellationToken);
+        using var response = await _httpClient.SendAsync(request);
 
         if (!response.IsSuccessStatusCode)
         {
-            await ThrowApiExceptionAsync(response, cancellationToken);
+            await ThrowApiExceptionAsync(response);
         }
     }
 
-    protected async Task PostMultipartAsync(
-        string uri,
-        MultipartFormDataContent content,
-        CancellationToken cancellationToken = default)
+    protected async Task PostMultipartAsync(string uri, MultipartFormDataContent content)
     {
         using var request = CreateRequest(HttpMethod.Post, uri, content);
-        using var response = await _httpClient.SendAsync(request, cancellationToken);
+        using var response = await _httpClient.SendAsync(request);
 
         if (!response.IsSuccessStatusCode)
         {
-            await ThrowApiExceptionAsync(response, cancellationToken);
+            await ThrowApiExceptionAsync(response);
         }
     }
 
@@ -88,10 +79,9 @@ public abstract class BaseApiClient
 
     protected static string BuildQueryString(IEnumerable<KeyValuePair<string, string?>> values)
     {
-        return string.Join("&",
-            values.Where(x => !string.IsNullOrWhiteSpace(x.Value))
-                .Select(x =>
-                    $"{Uri.EscapeDataString(x.Key)}={Uri.EscapeDataString(x.Value!)}"));
+        return string.Join("&", values
+            .Where(x => !string.IsNullOrWhiteSpace(x.Value))
+            .Select(x => $"{Uri.EscapeDataString(x.Key)}={Uri.EscapeDataString(x.Value!)}"));
     }
 
     private HttpRequestMessage CreateRequest(HttpMethod method, string uri, HttpContent? content = null)
@@ -117,17 +107,14 @@ public abstract class BaseApiClient
         return new StringContent(json, Encoding.UTF8, "application/json");
     }
 
-    private static async Task<T> ReadResponseAsync<T>(
-        HttpResponseMessage response,
-        CancellationToken cancellationToken)
+    private static async Task<T> ReadResponseAsync<T>(HttpResponseMessage response)
     {
         if (!response.IsSuccessStatusCode)
         {
-            await ThrowApiExceptionAsync(response, cancellationToken);
+            await ThrowApiExceptionAsync(response);
         }
 
-        var content = await response.Content.ReadAsStringAsync(cancellationToken);
-
+        var content = await response.Content.ReadAsStringAsync();
         if (string.IsNullOrWhiteSpace(content))
         {
             return default!;
@@ -137,15 +124,13 @@ public abstract class BaseApiClient
         return result!;
     }
 
-    private static async Task ThrowApiExceptionAsync(
-        HttpResponseMessage response,
-        CancellationToken cancellationToken)
+    private static async Task ThrowApiExceptionAsync(HttpResponseMessage response)
     {
         string? content = null;
 
         try
         {
-            content = await response.Content.ReadAsStringAsync(cancellationToken);
+            content = await response.Content.ReadAsStringAsync();
         }
         catch
         {

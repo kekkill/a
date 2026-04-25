@@ -1,6 +1,8 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
+using System.Windows;
 using Client.Application.Interfaces;
 using Client.Application.Models;
+using Client.UI.Views;
 using Prism.Commands;
 using Prism.Mvvm;
 
@@ -15,15 +17,8 @@ public sealed class TasksViewModel : BindableBase
     private TaskListItemModel? _selectedTask;
     private string _searchText = string.Empty;
     private EmployeeLookupModel? _selectedSearchEmployee;
-    private string _selectedSearchStatus = "All";
-    private string _selectedSearchPriority = "All";
-
-    private string _editTitle = string.Empty;
-    private string _editDescription = string.Empty;
-    private DateTime? _editDueDate = DateTime.Today;
-    private TaskItemStatus _editStatus = TaskItemStatus.Pending;
-    private TaskItemPriority _editPriority = TaskItemPriority.Medium;
-    private EmployeeLookupModel? _editEmployee;
+    private int _selectedSearchStatus;
+    private int _selectedSearchPriority;
     private bool _isBusy;
 
     public TasksViewModel(
@@ -36,51 +31,41 @@ public sealed class TasksViewModel : BindableBase
         _messageBoxService = messageBoxService;
 
         SearchCommand = new DelegateCommand(async () => await SearchAsync());
-        NewCommand = new DelegateCommand(ClearEditor);
-        SaveCommand = new DelegateCommand(async () => await SaveAsync());
-        DeleteCommand = new DelegateCommand(async () => await DeleteAsync());
+        AddTaskCommand = new DelegateCommand(async () => await AddTaskAsync());
+        EditTaskCommand = new DelegateCommand<object>(async value => await EditTaskAsync(value as TaskListItemModel));
+        DeleteTaskCommand = new DelegateCommand<object>(async value => await DeleteTaskAsync(value as TaskListItemModel));
+        ShowInfoCommand = new DelegateCommand<object>(async value => await ShowInfoAsync(value as TaskListItemModel));
 
-        SearchStatusOptions = new[]
+        SearchStatusOptions.Add(new LookupItemModel { Id = 0, Name = "All statuses" });
+        foreach (var status in TaskLists.Statuses)
         {
-            "All",
-            "Pending",
-            "InProgress",
-            "Completed"
-        };
+            SearchStatusOptions.Add(status);
+        }
 
-        SearchPriorityOptions = new[]
+        SearchPriorityOptions.Add(new LookupItemModel { Id = 0, Name = "All priorities" });
+        foreach (var priority in TaskLists.Priorities)
         {
-            "All",
-            "Low",
-            "Medium",
-            "High"
-        };
-
-        StatusOptions = Enum.GetValues<TaskItemStatus>().ToArray();
-        PriorityOptions = Enum.GetValues<TaskItemPriority>().ToArray();
+            SearchPriorityOptions.Add(priority);
+        }
     }
 
     public ObservableCollection<TaskListItemModel> Tasks { get; } = new();
 
-    public ObservableCollection<EmployeeLookupModel> EmployeeOptions { get; } = new();
-
     public ObservableCollection<EmployeeLookupModel> SearchEmployeeOptions { get; } = new();
 
-    public IReadOnlyCollection<string> SearchStatusOptions { get; }
+    public ObservableCollection<LookupItemModel> SearchStatusOptions { get; } = new();
 
-    public IReadOnlyCollection<string> SearchPriorityOptions { get; }
-
-    public IReadOnlyCollection<TaskItemStatus> StatusOptions { get; }
-
-    public IReadOnlyCollection<TaskItemPriority> PriorityOptions { get; }
+    public ObservableCollection<LookupItemModel> SearchPriorityOptions { get; } = new();
 
     public DelegateCommand SearchCommand { get; }
 
-    public DelegateCommand NewCommand { get; }
+    public DelegateCommand AddTaskCommand { get; }
 
-    public DelegateCommand SaveCommand { get; }
+    public DelegateCommand<object> EditTaskCommand { get; }
 
-    public DelegateCommand DeleteCommand { get; }
+    public DelegateCommand<object> DeleteTaskCommand { get; }
+
+    public DelegateCommand<object> ShowInfoCommand { get; }
 
     public bool IsBusy
     {
@@ -100,13 +85,13 @@ public sealed class TasksViewModel : BindableBase
         set => SetProperty(ref _selectedSearchEmployee, value);
     }
 
-    public string SelectedSearchStatus
+    public int SelectedSearchStatus
     {
         get => _selectedSearchStatus;
         set => SetProperty(ref _selectedSearchStatus, value);
     }
 
-    public string SelectedSearchPriority
+    public int SelectedSearchPriority
     {
         get => _selectedSearchPriority;
         set => SetProperty(ref _selectedSearchPriority, value);
@@ -115,54 +100,7 @@ public sealed class TasksViewModel : BindableBase
     public TaskListItemModel? SelectedTask
     {
         get => _selectedTask;
-        set
-        {
-            if (SetProperty(ref _selectedTask, value) && value is not null)
-            {
-                EditTitle = value.Title;
-                EditDescription = value.Description ?? string.Empty;
-                EditDueDate = value.DueDate;
-                EditStatus = value.Status;
-                EditPriority = value.Priority;
-                EditEmployee = EmployeeOptions.FirstOrDefault(x => x.Id == value.EmployeeId);
-            }
-        }
-    }
-
-    public string EditTitle
-    {
-        get => _editTitle;
-        set => SetProperty(ref _editTitle, value);
-    }
-
-    public string EditDescription
-    {
-        get => _editDescription;
-        set => SetProperty(ref _editDescription, value);
-    }
-
-    public DateTime? EditDueDate
-    {
-        get => _editDueDate;
-        set => SetProperty(ref _editDueDate, value);
-    }
-
-    public TaskItemStatus EditStatus
-    {
-        get => _editStatus;
-        set => SetProperty(ref _editStatus, value);
-    }
-
-    public TaskItemPriority EditPriority
-    {
-        get => _editPriority;
-        set => SetProperty(ref _editPriority, value);
-    }
-
-    public EmployeeLookupModel? EditEmployee
-    {
-        get => _editEmployee;
-        set => SetProperty(ref _editEmployee, value);
+        set => SetProperty(ref _selectedTask, value);
     }
 
     public async Task InitializeAsync()
@@ -175,26 +113,15 @@ public sealed class TasksViewModel : BindableBase
     {
         var employees = await _employeesClient.GetLookupAsync();
 
-        EmployeeOptions.Clear();
-        foreach (var employee in employees)
-        {
-            EmployeeOptions.Add(employee);
-        }
-
         SearchEmployeeOptions.Clear();
-        SearchEmployeeOptions.Add(new EmployeeLookupModel
-        {
-            Id = 0,
-            Name = "All employees"
-        });
+        SearchEmployeeOptions.Add(new EmployeeLookupModel { Id = 0, Name = "All employees" });
 
         foreach (var employee in employees)
         {
             SearchEmployeeOptions.Add(employee);
         }
 
-        SelectedSearchEmployee ??= SearchEmployeeOptions.FirstOrDefault();
-        EditEmployee ??= EmployeeOptions.FirstOrDefault();
+        SelectedSearchEmployee = SearchEmployeeOptions.FirstOrDefault();
     }
 
     private async Task SearchAsync()
@@ -212,8 +139,8 @@ public sealed class TasksViewModel : BindableBase
             {
                 Search = SearchText,
                 EmployeeId = SelectedSearchEmployee is { Id: > 0 } ? SelectedSearchEmployee.Id : null,
-                Status = ParseStatus(SelectedSearchStatus),
-                Priority = ParsePriority(SelectedSearchPriority),
+                Status = SelectedSearchStatus > 0 ? SelectedSearchStatus : null,
+                Priority = SelectedSearchPriority > 0 ? SelectedSearchPriority : null,
                 Page = 1,
                 PageSize = 100
             });
@@ -234,22 +161,58 @@ public sealed class TasksViewModel : BindableBase
         }
     }
 
-    private async Task SaveAsync()
+    private async Task AddTaskAsync()
     {
-        if (IsBusy)
+        var selectedEmployee = SelectedSearchEmployee is { Id: > 0 }
+            ? SelectedSearchEmployee
+            : null;
+
+        var editorViewModel = new TaskEditorViewModel(
+            _employeesClient,
+            _messageBoxService,
+            new SaveTaskModel
+            {
+                DueDate = DateTime.Today,
+                Status = 1,
+                Priority = 2,
+                EmployeeId = selectedEmployee?.Id ?? 0
+            },
+            selectedEmployee,
+            "Create task");
+
+        var window = new TaskEditorWindow(editorViewModel)
+        {
+            Owner = global::System.Windows.Application.Current.MainWindow
+        };
+
+        if (window.ShowDialog() != true)
         {
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(EditTitle))
+        try
         {
-            _messageBoxService.ShowError("Task title is required.", "Tasks");
-            return;
+            IsBusy = true;
+            await _tasksClient.CreateAsync(editorViewModel.BuildModel());
+            IsBusy = false;
+            await SearchAsync();
+            _messageBoxService.ShowInfo("Task created.", "Tasks");
         }
-
-        if (EditEmployee is null)
+        catch (Exception ex)
         {
-            _messageBoxService.ShowError("Select an employee for the task.", "Tasks");
+            _messageBoxService.ShowError(ex.Message, "Tasks");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task EditTaskAsync(TaskListItemModel? task)
+    {
+        if (task is null)
+        {
+            _messageBoxService.ShowError("Select task first.", "Tasks");
             return;
         }
 
@@ -257,29 +220,47 @@ public sealed class TasksViewModel : BindableBase
         {
             IsBusy = true;
 
-            var request = new SaveTaskModel
+            var details = await _tasksClient.GetByIdAsync(task.Id);
+            var employee = await TryGetEmployeeAsync(details.EmployeeId);
+            IsBusy = false;
+
+            var selectedEmployee = new EmployeeLookupModel
             {
-                Title = EditTitle.Trim(),
-                Description = string.IsNullOrWhiteSpace(EditDescription) ? null : EditDescription.Trim(),
-                DueDate = EditDueDate?.Date,
-                Status = EditStatus,
-                Priority = EditPriority,
-                EmployeeId = EditEmployee.Id
+                Id = details.EmployeeId,
+                Name = employee?.Name ?? details.EmployeeName,
+                AvatarUrl = employee?.AvatarUrl
             };
 
-            if (SelectedTask is null)
+            var editorViewModel = new TaskEditorViewModel(
+                _employeesClient,
+                _messageBoxService,
+                new SaveTaskModel
+                {
+                    Title = details.Title,
+                    Description = details.Description,
+                    DueDate = details.DueDate,
+                    Status = details.Status,
+                    Priority = details.Priority,
+                    EmployeeId = details.EmployeeId
+                },
+                selectedEmployee,
+                "Edit task");
+
+            var window = new TaskEditorWindow(editorViewModel)
             {
-                await _tasksClient.CreateAsync(request);
-            }
-            else
+                Owner = global::System.Windows.Application.Current.MainWindow
+            };
+
+            if (window.ShowDialog() != true)
             {
-                await _tasksClient.UpdateAsync(SelectedTask.Id, request);
+                return;
             }
 
+            IsBusy = true;
+            await _tasksClient.UpdateAsync(details.Id, editorViewModel.BuildModel());
+            IsBusy = false;
             await SearchAsync();
-            ClearEditor();
-
-            _messageBoxService.ShowInfo("Task saved successfully.", "Tasks");
+            _messageBoxService.ShowInfo("Task saved.", "Tasks");
         }
         catch (Exception ex)
         {
@@ -291,17 +272,40 @@ public sealed class TasksViewModel : BindableBase
         }
     }
 
-    private async Task DeleteAsync()
+    private async Task DeleteTaskAsync(TaskListItemModel? task)
     {
-        if (SelectedTask is null)
+        if (task is null)
         {
-            _messageBoxService.ShowError("Select a task first.", "Tasks");
+            _messageBoxService.ShowError("Select task first.", "Tasks");
             return;
         }
 
-        if (!_messageBoxService.Confirm(
-                $"Delete task '{SelectedTask.Title}'?",
-                "Tasks"))
+        if (!_messageBoxService.Confirm($"Delete task '{task.Title}'?", "Tasks"))
+        {
+            return;
+        }
+
+        try
+        {
+            IsBusy = true;
+            await _tasksClient.DeleteAsync(task.Id);
+            IsBusy = false;
+            await SearchAsync();
+            _messageBoxService.ShowInfo("Task deleted.", "Tasks");
+        }
+        catch (Exception ex)
+        {
+            _messageBoxService.ShowError(ex.Message, "Tasks");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task ShowInfoAsync(TaskListItemModel? task)
+    {
+        if (task is null)
         {
             return;
         }
@@ -310,16 +314,20 @@ public sealed class TasksViewModel : BindableBase
         {
             IsBusy = true;
 
-            await _tasksClient.DeleteAsync(SelectedTask.Id);
+            var details = await _tasksClient.GetByIdAsync(task.Id);
+            var employee = await TryGetEmployeeAsync(details.EmployeeId);
+            IsBusy = false;
 
-            await SearchAsync();
-            ClearEditor();
+            var window = new TaskInfoWindow(new TaskInfoViewModel(details, employee))
+            {
+                Owner = global::System.Windows.Application.Current.MainWindow
+            };
 
-            _messageBoxService.ShowInfo("Task deleted successfully.", "Tasks");
+            window.ShowDialog();
         }
         catch (Exception ex)
         {
-            _messageBoxService.ShowError(ex.Message, "Tasks");
+            _messageBoxService.ShowError(ex.Message, "Task information");
         }
         finally
         {
@@ -327,36 +335,15 @@ public sealed class TasksViewModel : BindableBase
         }
     }
 
-    private void ClearEditor()
+    private async Task<EmployeeDetailsModel?> TryGetEmployeeAsync(int employeeId)
     {
-        SelectedTask = null;
-        EditTitle = string.Empty;
-        EditDescription = string.Empty;
-        EditDueDate = DateTime.Today;
-        EditStatus = TaskItemStatus.Pending;
-        EditPriority = TaskItemPriority.Medium;
-        EditEmployee = EmployeeOptions.FirstOrDefault();
-    }
-
-    private static TaskItemStatus? ParseStatus(string? value)
-    {
-        return value switch
+        try
         {
-            "Pending" => TaskItemStatus.Pending,
-            "InProgress" => TaskItemStatus.InProgress,
-            "Completed" => TaskItemStatus.Completed,
-            _ => null
-        };
-    }
-
-    private static TaskItemPriority? ParsePriority(string? value)
-    {
-        return value switch
+            return await _employeesClient.GetByIdAsync(employeeId);
+        }
+        catch
         {
-            "Low" => TaskItemPriority.Low,
-            "Medium" => TaskItemPriority.Medium,
-            "High" => TaskItemPriority.High,
-            _ => null
-        };
+            return null;
+        }
     }
 }

@@ -1,6 +1,6 @@
-﻿namespace Client.Application.Interfaces;
+namespace Client.Application.Interfaces;
 
 public interface IAuthClient
 {
-    Task LoginAsync(string email, string password, CancellationToken cancellationToken = default);
+    Task LoginAsync(string email, string password);
 }

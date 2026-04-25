@@ -1,4 +1,4 @@
-﻿using Api.Application.Interfaces;
+using Api.Application.Interfaces;
 using Api.Application.Security;
 using Api.Dtos.Auth;
 
@@ -23,11 +23,11 @@ public sealed class AuthService : IAuthService
         _logger = logger;
     }
 
-    public async Task<LoginResponseDto> LoginAsync(LoginRequestDto request, CancellationToken cancellationToken = default)
+    public async Task<LoginResponseDto> LoginAsync(LoginRequestDto request)
     {
         var normalizedEmail = request.Email.Trim().ToLowerInvariant();
+        var user = await _userRepository.GetByEmailAsync(normalizedEmail);
 
-        var user = await _userRepository.GetByEmailAsync(normalizedEmail, cancellationToken);
         if (user is null || !user.IsActive || !_passwordService.VerifyPassword(request.Password, user.PasswordHash))
         {
             _logger.LogWarning("Failed login attempt for email {Email}", normalizedEmail);

@@ -1,4 +1,4 @@
-﻿using Api.Application.Interfaces;
+using Api.Application.Interfaces;
 using Api.Domain.Entities;
 using Api.Domain.Exceptions;
 using Api.Dtos.Common;
@@ -22,13 +22,11 @@ public sealed class EmployeeService : IEmployeeService
         _logger = logger;
     }
 
-    public async Task<PagedResultDto<EmployeeListItemDto>> SearchAsync(
-        EmployeeSearchDto request,
-        CancellationToken cancellationToken = default)
+    public async Task<PagedResultDto<EmployeeListItemDto>> SearchAsync(EmployeeSearchDto request)
     {
         NormalizeSearch(request);
 
-        var (items, totalCount) = await _employeeRepository.SearchAsync(request, cancellationToken);
+        var (items, totalCount) = await _employeeRepository.SearchAsync(request);
 
         return new PagedResultDto<EmployeeListItemDto>
         {
@@ -39,9 +37,10 @@ public sealed class EmployeeService : IEmployeeService
         };
     }
 
-    public async Task<EmployeeDetailsDto> GetByIdAsync(int id, CancellationToken cancellationToken = default)
+    public async Task<EmployeeDetailsDto> GetByIdAsync(int id)
     {
-        var employee = await _employeeRepository.GetByIdWithTasksAsync(id, cancellationToken);
+        var employee = await _employeeRepository.GetByIdWithTasksAsync(id);
+
         if (employee is null)
         {
             throw new NotFoundException("Employee was not found.");
@@ -50,9 +49,7 @@ public sealed class EmployeeService : IEmployeeService
         return MapDetails(employee);
     }
 
-    public async Task<EmployeeDetailsDto> CreateAsync(
-        CreateEmployeeDto request,
-        CancellationToken cancellationToken = default)
+    public async Task<EmployeeDetailsDto> CreateAsync(CreateEmployeeDto request)
     {
         ValidateEmployee(request.Name, request.Age, request.Speciality, request.EmploymentDate);
 
@@ -68,22 +65,23 @@ public sealed class EmployeeService : IEmployeeService
             UpdatedAtUtc = now
         };
 
-        await _employeeRepository.AddAsync(employee, cancellationToken);
-        await _employeeRepository.SaveChangesAsync(cancellationToken);
+        await _employeeRepository.AddAsync(employee);
+        await _employeeRepository.SaveChangesAsync();
 
-        _logger.LogInformation("Employee {EmployeeName} with id {EmployeeId} was created", employee.Name, employee.Id);
+        _logger.LogInformation(
+            "Employee {EmployeeName} with id {EmployeeId} was created",
+            employee.Name,
+            employee.Id);
 
         return MapDetails(employee);
     }
 
-    public async Task<EmployeeDetailsDto> UpdateAsync(
-        int id,
-        UpdateEmployeeDto request,
-        CancellationToken cancellationToken = default)
+    public async Task<EmployeeDetailsDto> UpdateAsync(int id, UpdateEmployeeDto request)
     {
         ValidateEmployee(request.Name, request.Age, request.Speciality, request.EmploymentDate);
 
-        var employee = await _employeeRepository.GetTrackedByIdAsync(id, cancellationToken);
+        var employee = await _employeeRepository.GetTrackedByIdAsync(id);
+
         if (employee is null)
         {
             throw new NotFoundException("Employee was not found.");
@@ -95,36 +93,32 @@ public sealed class EmployeeService : IEmployeeService
         employee.EmploymentDate = request.EmploymentDate.Date;
         employee.UpdatedAtUtc = DateTime.UtcNow;
 
-        await _employeeRepository.SaveChangesAsync(cancellationToken);
+        await _employeeRepository.SaveChangesAsync();
 
         _logger.LogInformation("Employee with id {EmployeeId} was updated", employee.Id);
 
-        var updatedEmployee = await _employeeRepository.GetByIdWithTasksAsync(id, cancellationToken)
+        var updatedEmployee = await _employeeRepository.GetByIdWithTasksAsync(id)
             ?? throw new NotFoundException("Employee was not found.");
 
         return MapDetails(updatedEmployee);
     }
 
-    public async Task DeleteAsync(int id, CancellationToken cancellationToken = default)
+    public async Task DeleteAsync(int id)
     {
-        var employee = await _employeeRepository.GetTrackedByIdAsync(id, cancellationToken);
+        var employee = await _employeeRepository.GetTrackedByIdAsync(id);
+
         if (employee is null)
         {
             throw new NotFoundException("Employee was not found.");
         }
 
         _employeeRepository.Remove(employee);
-        await _employeeRepository.SaveChangesAsync(cancellationToken);
+        await _employeeRepository.SaveChangesAsync();
 
         _logger.LogInformation("Employee with id {EmployeeId} was deleted", id);
     }
 
-    public async Task UploadAvatarAsync(
-        int id,
-        byte[] content,
-        string fileName,
-        string contentType,
-        CancellationToken cancellationToken = default)
+    public async Task UploadAvatarAsync(int id, byte[] content, string fileName, string contentType)
     {
         if (content.Length == 0)
         {
@@ -136,12 +130,14 @@ public sealed class EmployeeService : IEmployeeService
             throw new ValidationException("Avatar size must be less than or equal to 2 MB.");
         }
 
-        if (string.IsNullOrWhiteSpace(contentType) || !contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+        if (string.IsNullOrWhiteSpace(contentType) ||
+            !contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
         {
             throw new ValidationException("Only image files are allowed.");
         }
 
-        var employee = await _employeeRepository.GetTrackedByIdAsync(id, cancellationToken);
+        var employee = await _employeeRepository.GetTrackedByIdAsync(id);
+
         if (employee is null)
         {
             throw new NotFoundException("Employee was not found.");
@@ -152,14 +148,15 @@ public sealed class EmployeeService : IEmployeeService
         employee.AvatarContentType = contentType;
         employee.UpdatedAtUtc = DateTime.UtcNow;
 
-        await _employeeRepository.SaveChangesAsync(cancellationToken);
+        await _employeeRepository.SaveChangesAsync();
 
         _logger.LogInformation("Avatar for employee with id {EmployeeId} was uploaded", id);
     }
 
-    public async Task<(byte[] Content, string ContentType)> GetAvatarAsync(int id, CancellationToken cancellationToken = default)
+    public async Task<(byte[] Content, string ContentType)> GetAvatarAsync(int id)
     {
-        var employee = await _employeeRepository.GetByIdAsync(id, cancellationToken);
+        var employee = await _employeeRepository.GetByIdAsync(id);
+
         if (employee is null)
         {
             throw new NotFoundException("Employee was not found.");
@@ -231,9 +228,7 @@ public sealed class EmployeeService : IEmployeeService
             Speciality = employee.Speciality,
             EmploymentDate = employee.EmploymentDate,
             HasAvatar = employee.AvatarBytes is not null,
-            AvatarUrl = employee.AvatarBytes is not null
-                ? $"/api/employees/{employee.Id}/avatar"
-                : null
+            AvatarUrl = employee.AvatarBytes is not null ? $"/api/employees/{employee.Id}/avatar" : null
         };
     }
 
@@ -263,9 +258,7 @@ public sealed class EmployeeService : IEmployeeService
             Speciality = employee.Speciality,
             EmploymentDate = employee.EmploymentDate,
             HasAvatar = employee.AvatarBytes is not null,
-            AvatarUrl = employee.AvatarBytes is not null
-                ? $"/api/employees/{employee.Id}/avatar"
-                : null,
+            AvatarUrl = employee.AvatarBytes is not null ? $"/api/employees/{employee.Id}/avatar" : null,
             Tasks = employeeTasks
         };
     }

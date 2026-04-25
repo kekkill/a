@@ -1,6 +1,4 @@
-﻿using Api.Domain.Enums;
-
-namespace Api.Domain.Entities;
+﻿namespace Api.Domain.Entities;
 
 public sealed class EmployeeTask
 {
@@ -12,9 +10,9 @@ public sealed class EmployeeTask
 
     public DateTime? DueDate { get; set; }
 
-    public TaskItemStatus Status { get; set; }
+    public int Status { get; set; } = 1;
 
-    public TaskItemPriority Priority { get; set; }
+    public int Priority { get; set; } = 2;
 
     public int EmployeeId { get; set; }
 
